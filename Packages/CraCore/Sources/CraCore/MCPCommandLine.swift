@@ -731,7 +731,7 @@ public enum MCPCommandLine {
     ]
     /// Schemes Cra generates as `scheme:<payload>` (and also accepts with optional leading slashes).
     private static let opaqueOpenableSchemes: Set<String> = [
-        "ext+container", "cra-boost", "cra-easel",
+        "ext+container", "cra-boost", "cra-easel", "cra-vote",
     ]
     private static let rejectedOpaqueSchemes: Set<String> = [
         "javascript", "data", "mailto", "about", "blob", "vbscript",
@@ -853,7 +853,7 @@ public enum MCPCommandLine {
                     return .failure(Failure(message: "File not found: \(raw)"))
                 }
                 return .success(url)
-            case "ext+container", "cra-boost", "cra-easel":
+            case "ext+container", "cra-boost", "cra-easel", "cra-vote":
                 let payload = raw.dropFirst(parsed.scheme.count + 1).drop(while: { $0 == "/" })
                 guard !payload.isEmpty else {
                     return .failure(Failure(message: "Invalid URL: \(raw)"))

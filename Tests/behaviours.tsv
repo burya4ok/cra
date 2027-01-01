@@ -417,6 +417,7 @@ file	sharing.json	scenarios sharing,sharing-off,install-checkin
 file	sidebar.json	scenarios sidebar-glass,narrow-sidebar,sidebar-parity
 file	sync-history.json	tests CloudSyncServiceTests,StoreTests,ModelFixtureTests
 file	sync.json	scenarios sync-title-blink,sync-cloudkit-switch,new-profile-sync-note
+file	votes.json	scenarios roadmap-vote
 file	web-store-refused.json	scenarios web-store-install-asked-by-new-version
 file	webkit-page-scriptlets.json	scenarios filter-page-scripts-webkit-kept
 file	windows.json	scenarios tidy-tabs,tidy-titles,folder-cards

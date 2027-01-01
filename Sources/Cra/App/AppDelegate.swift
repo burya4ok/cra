@@ -1895,6 +1895,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             EaselShare.offer(url, over: main.window, from: "another app")
             return
         }
+        // The roadmap's Vote (crabrowser.app/roadmap): asked about first, as a boost is.
+        if RoadmapVoting.isVoteLink(url) {
+            main.showWindow(nil)
+            if !HitchMonitor.background { NSApp.activate(ignoringOtherApps: true) }
+            RoadmapVoting.offer(url, over: main.window, from: "another app")
+            return
+        }
         // A page in a named tab container (`ext+container:`, the Firefox extension's format, #1716): asked about first.
         if ContainerLink.isLink(url) {
             let normal = useNormalWindow()

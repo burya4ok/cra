@@ -95,7 +95,7 @@ enum AppLinkPrompt {
     /// Only another app's address or mail spends the page's one go (#684); a refused scheme doesn't, and a
     /// boost still needs a click.
     private static func mayAskWithoutClick(_ url: String, from browser: CraBrowser) -> Bool {
-        guard AppLinks.mayGoWithoutClick(url), !BoostInstall.isBoostLink(url), !EaselShare.isEaselLink(url) else { return false }
+        guard AppLinks.mayGoWithoutClick(url), !BoostInstall.isBoostLink(url), !EaselShare.isEaselLink(url), !RoadmapVoting.isVoteLink(url) else { return false }
         return redirectGuard(for: browser).value.mayAsk(userGesture: false)
     }
 
@@ -141,6 +141,17 @@ enum AppLinkPrompt {
                 MCPPage.noteBlocker(MCPBlocker(kind: .externalApp, state: .blocked, scheme: blockedScheme), for: browser)
             } else if userGesture { EaselShare.offer(url, over: browser.containerView.window, from: page) }
             else { CraLog.note("page \(page) can't offer an easel (no click)") }
+            return true
+        }
+        // The roadmap's Vote, the same way: only on a click, never an agent's, asked about first.
+        if RoadmapVoting.isVoteLink(url) {
+            let page = browser.isIncognito ? "(incognito)" : CraLog.host(browser.currentURL)
+            if nobodyClicks(browser) {
+                let blockedScheme = AppLinks.agentBlockedScheme(for: url) ?? "cra:"
+                CraLog.note("agent page \(page) blocked vote link \(blockedScheme)")
+                MCPPage.noteBlocker(MCPBlocker(kind: .externalApp, state: .blocked, scheme: blockedScheme), for: browser)
+            } else if userGesture { RoadmapVoting.offer(url, over: browser.containerView.window, from: page) }
+            else { CraLog.note("page \(page) can't ask for a vote (no click)") }
             return true
         }
         let kind = AppLinks.kind(of: url)

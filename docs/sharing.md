@@ -57,6 +57,27 @@ is the same as above (`Sharing.mayReport`). `cra://debug?sharing=checkin` sends 
 off and keeps its id across a relaunch, and `sharing-off` that nothing goes with the switch off and
 the check-in goes as soon as it's back on.
 
+## Roadmap votes
+
+The Vote button on [crabrowser.app/roadmap](https://crabrowser.app/roadmap) is a `cra-vote:<idea>` address, which macOS
+hands to Cra from any browser. Nothing goes until someone clicks it. Then Cra reads the ballot (`GET
+https://crabrowser.app/api/votes`), asks "Vote for …?" with the title from there, and on a yes sends CraCore's
+`RoadmapVote.Ticket` to the same address. A click on an idea already voted for offers to take the vote back.
+
+| Field | Example | Notes |
+|---|---|---|
+| `id` | `7C21…` | A random voting ID made on the first vote and kept in `votes.json` with the ideas voted for. Not the install id above, so a vote can't be tied to a check-in. |
+| `idea` | `1482` | The idea's number in the Ideas discussions. |
+| `vote` | `true` | `false` takes the vote back. |
+
+The site keeps one file per vote, named after the idea and a hash of the voting ID, so a Mac counts once per idea. The
+sender's IP address is counted in memory for ten minutes to slow scripts down, and never stored. Who sends is the same
+as above, and with "Send anonymous data to Cra" off Cra says voting is off and neither reads the ballot nor sends.
+Votes advise: anyone can write a script that votes. Scenario `roadmap-vote` checks all of this.
+
+An idea on the ballot (cra-website `src/content/ballot.ts`) carries the label `ballot` on GitHub, which keeps
+`scripts/ideas-housekeeping.py` from closing it.
+
 ## Usage stats
 
 `POST https://crabrowser.app/api/stats`, once per UTC day the app runs (checked 30 s after launch,

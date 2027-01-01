@@ -17,6 +17,8 @@ public enum Sharing {
     public static func statsURL(base: String?) -> URL { url(base, "api/stats") }
     public static func crashURL(base: String?) -> URL { url(base, "api/crash") }
     public static func checkInURL(base: String?) -> URL { url(base, "api/checkin") }
+    /// The roadmap's ballot (GET) and a vote on it (POST), only when the user clicks Vote (RoadmapVote).
+    public static func votesURL(base: String?) -> URL { url(base, "api/votes") }
 
     private static func url(_ base: String?, _ path: String) -> URL {
         var b = base ?? Self.base

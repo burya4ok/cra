@@ -36,6 +36,10 @@ class IdeasHousekeepingTests(unittest.TestCase):
     def test_a_planned_idea_stays(self):
         self.assertFalse(closes(400, 1, "area: sidebar", "planned"))
 
+    def test_an_idea_on_the_roadmaps_ballot_stays_until_it_ships(self):
+        self.assertFalse(closes(400, 1, "ballot"))
+        self.assertEqual(why(14, 1, "ballot", "shipped"), "RESOLVED")
+
     def test_a_shipped_idea_closes_after_two_weeks_whatever_its_votes(self):
         # Victor, 22 Dec 2026.
         self.assertEqual(why(14, 30, "shipped"), "RESOLVED")
