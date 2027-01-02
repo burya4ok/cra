@@ -33,6 +33,19 @@ struct SharePinsTests {
     }
 
     /// The sheet reads the inbox again after Try Again, and after another app was in front.
+    /// "Choose a Destination" showed as "Choose a Destinati…" (shiroemons, pull request #3333): it needs about 241 pt with
+    /// its insets, and the picker was always 239.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/829"))
+    func thePickerGrowsWithItsTextUpToDonesWidth() {
+        #expect(SharePickerLayout.pickerWidth(content: 180, sheet: 402) == 239)
+        #expect(SharePickerLayout.pickerWidth(content: 240.6, sheet: 402) == 241)
+        #expect(SharePickerLayout.pickerWidth(content: 500, sheet: 402) == 334)
+        #expect(SharePickerLayout.doneWidth(sheet: 402) == 334)
+        // The narrowest phone keeps 20 pt free on each side.
+        #expect(SharePickerLayout.pickerWidth(content: 500, sheet: 320) == 280)
+        #expect(SharePickerLayout.doneWidth(sheet: 320) == 280)
+    }
+
     @Test(.bug("https://github.com/crabrowser/cra/issues/829"))
     func readingTheInboxAgainKeepsThePlaceOnScreen() {
         let last = UUID(), chosen = UUID()
