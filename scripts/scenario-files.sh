@@ -88,6 +88,13 @@ keyboard_reason() {
   sed -n 's/^requires keyboard  *//p' "$1" | head -1
 }
 
+# Whether a scenario's Cra may be given the keyboard by macOS: one that says so, by taking the screen or the keyboard. Every
+# other copy runs with scripts/keyboard-stays, which leaves the keys with the app in front, also for a scenario nobody tagged
+# (2 Jan 2027: a Little Window scenario took them from a screen scenario that was typing).
+takes_keyboard() {
+  grep -qE '^requires (screen|keyboard )' "$1"
+}
+
 # Whether `scenario.sh all` may run it beside others (CRA_LANES): not one that takes the screen or the keyboard, serves a fixed port or
 # compares snapshots, nor one that "requires alone <why>": what it measures (frames, helpers reaped, a core's worth of
 # CPU, focus) goes wrong while two other Cras share GitHub's virtual Mac, though it passes there by itself.

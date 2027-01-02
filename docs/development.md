@@ -346,6 +346,8 @@ what one look costs (one claim on the file coordinator, about a millisecond) is 
 - `scripts/test-pip-corners.sh`: the Picture in Picture hover controls in a transparent window like the
   overlay, read back through the window server: shown, the dark layer stays inside the window's 6 pt
   corners at every size class (#463).
+- `scripts/test-keyboard-stays.sh`: a test program's panel is key to its own app while macOS leaves the keyboard with the
+  app in front (`scripts/keyboard-stays`, loaded into test copies of Cra and the tests that open panels)
 - `scripts/test-pip-overlay.sh`: the Picture in Picture overlay window and view over a stand-in for
   Chromium's window (transparent and click-through), handed trackpad events made as the window server
   makes them: a pinch resizes it also after the fingers rest first, and also when its magnify events

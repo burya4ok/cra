@@ -2880,7 +2880,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         front.window?.makeKeyAndOrderFront(nil)
         front.putBrowserWindowsBackOnceShown()
+        // A browser window comes up between them a moment later: put back behind the front one only, or raised as that one's
+        // page takes the focus (focusPage, #500). So the others go right under it again once both are through.
+        let windows = order.compactMap { open[$0]?.window }
+        for delay in [0, 0.35] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { Self.stack(windows) }
+        }
         CraLog.note("dock menu: \(order.count) Little Windows come forward")
+    }
+
+    /// `windows`, back to front, right under the last one of them with nothing between, unless another window has been
+    /// clicked since. One on another Space stays there.
+    private static func stack(_ windows: [NSWindow]) {
+        guard var above = windows.last, above.isVisible, above.isOnActiveSpace,
+              NSApp.keyWindow.map({ $0 === above || $0.hangs(on: above) }) ?? true else { return }
+        for window in windows.dropLast().reversed() where window.isVisible && window.isOnActiveSpace {
+            window.order(.below, relativeTo: above.windowNumber)
+            above = window
+        }
     }
 
     /// Dock icon ▸ Close Little Windows (#3328): the ones the menu counts. A Peek stays with its browser window, where the

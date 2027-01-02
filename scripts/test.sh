@@ -173,6 +173,7 @@ if [ "${1:-}" != core ]; then
   suite "DevTools window chrome" scripts/test-devtools-window-chrome.sh
   suite "Tooltip cover (#770)" scripts/test-tooltip-cover.sh
   suite "Picture in Picture corners" scripts/test-pip-corners.sh
+  suite "Test copies leave the keyboard alone" scripts/test-keyboard-stays.sh
   suite "Picture in Picture overlay" scripts/test-pip-overlay.sh
   suite "Music notes pixels" scripts/test-music-notes.sh
   suite "Live folder plugins" scripts/test-live-folder-plugins.sh

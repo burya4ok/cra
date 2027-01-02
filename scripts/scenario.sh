@@ -66,6 +66,7 @@
 #                               one point to the other and let go there; real hover <name> the pointer for a second on what
 #                               the accessibility tree calls that (all: requires screen, nothing is sent unless the copy is
 #                               in front)
+#   keyboard-stays              macOS gives this copy no keys: they stay with the app in front (scripts/keyboard-stays)
 #   fresh                       no seeded settings: onboarding shows, as on a new Mac
 #   seed <file> <json>          that data-folder file before launch (a seeded settings.json
 #                               replaces the default one). CraCore's ScenarioSeedTests decodes each
@@ -824,6 +825,12 @@ fi
 # hold-fds: this shell holds 3 and 4 open while it starts Cra, so Cra inherits them (#752).
 grep -q '^hold-fds' "$FILE" && exec 3</dev/null 4</dev/null
 MOTIONS="$OUT/motions.log"; rm -f "$MOTIONS"
+# A hardened build (a release) ignores the library, and runs as it is. In app_env, the env right before Cra: one before
+# that loses it, as macOS takes DYLD_ variables from its own programs.
+if ! takes_keyboard "$FILE"; then
+  helper stays.dylib stays-build.log "$ROOT/scripts/keyboard-stays/stays.c" clang -dynamiclib -arch arm64 -arch x86_64 -framework CoreGraphics -Wl,-U,_SLSSetFrontProcessWithInfo \
+    && app_env+=(DYLD_INSERT_LIBRARIES="$OUT/stays.dylib") || problem "stays.dylib did not build (stays-build.log)"
+fi
 CRA_DATA_DIR="$APP_DATA" CRA_COMMAND_FILE="$CMD" CRA_HITCH_LOG="$HITCH" CRA_MOTION_LOG="$MOTIONS" CRA_TEST_BACKGROUND=1 CRA_WEBKIT_HOSTS=localhost \
   CRA_ARC_DIR="$FIXTURES/Arc" CRA_FLAGS="${CRA_FLAGS:-}" \
   "${app_env[@]}" "$EXE" ${app_args[@]+"${app_args[@]}"} >"$OUT/stdout.log" 2>&1 &
@@ -1084,6 +1091,13 @@ while IFS= read -r raw || [ -n "$raw" ]; do
       helper outside outside-build.log "$ROOT/scripts/outside/outside.swift" xcrun swiftc -O
       if [ ! -x "$OUT/outside" ]; then problem "the outside helper did not build (outside-build.log)"
       else kind="$2"; shift 2; said=$("$OUT/outside" "$kind" "$PID" "$@" 2>&1) || problem "real $kind $*: $said"; [ -z "$said" ] || echo "  $said"; fi ;;
+    keyboard-stays)
+      helper outside outside-build.log "$ROOT/scripts/outside/outside.swift" xcrun swiftc -O
+      if [ ! -x "$OUT/outside" ]; then problem "the outside helper did not build (outside-build.log)"
+      else
+        said=$("$OUT/outside" keyboard "$PID" 2>&1)
+        case "$said" in *" (pid "*) ;; here) problem "this copy took the keyboard from the app in front" ;; *) problem "who has the keyboard: $said" ;; esac
+      fi ;;
     film|look|axtree)
       kind="$1"; name="${2:-}"; ext=json; [ "$kind" = look ] && ext=png; [ "$kind" = axtree ] && ext=txt
       helper outside outside-build.log "$ROOT/scripts/outside/outside.swift" xcrun swiftc -O
