@@ -214,6 +214,9 @@ enum StoreTests {
             { tidyTabs() },
             { tidyExistingGroupIdentity() },
             { tidyConsideredSnapshots() },
+            { undoTakesBackEachTidy() },
+            { restoresPickedArchivedTabsTogether() },
+            { removeAllHeadersLeavesTheTabsInPlace() },
             { tidySingletonGroups() },
             { tidyTabsGroupOpensAndClosesOnCards() },
             { tidyTabsIntoAClosedGroupKeepsTheOpenTabInSight() },
@@ -6918,6 +6921,145 @@ enum StoreTests {
         expect(store.undoTidy() && store.item(members[4])?.parentID == space.todayContainerID
                && store.item(groups[0].id)?.children == Array(grouped.prefix(2)), "undo moves back only the surviving joined member")
         expect(store.integrityProblems().isEmpty, "changed-member completion and undo preserve integrity")
+    }
+
+    /// ⌘Z takes back every tidy in a row, newest first, not only the last: after the second of two it reopened a tab closed
+    /// long before. A tab put somewhere else since stays there.
+    // promise: #3334
+    @MainActor
+    private static func undoTakesBackEachTidy() {
+        let store = AppComposition(clock: ManualScheduler()).store
+        let space = store.createSpace(title: "Tidy twice", emoji: "🧹")
+        let sid = space.id, today = space.todayContainerID
+        func rows() -> [UUID] { store.item(today)!.children }
+        func open(_ n: Int, _ name: String) { for i in 0..<n { store.createTab(url: "https://example.org/\(name)/\(i)", in: sid, select: false) } }
+        /// Every loose tab into one new group, as a run of the model would.
+        func tidy(_ name: String) {
+            let loose = store.looseTodayTabs(sid).map(\.id)
+            store.applyTidy(TidyTabs.plan([.init(name: name, tabs: Array(loose.indices))], tabCount: loose.count, existingGroups: []),
+                            tabIDs: loose, in: sid)
+        }
+        open(1, "closed")
+        let closed = rows()[0]
+        store.archiveTab(closed, reason: .manual)
+        open(3, "first")
+        let first = rows()
+        tidy("First")
+        open(2, "second")
+        let second = rows()
+        tidy("Second")
+        expect(store.tabGroups(in: sid).map(\.title) == ["First", "Second"] || store.tabGroups(in: sid).map(\.title) == ["Second", "First"],
+               "two tidies made two groups")
+        expect(store.undoTidy() && rows() == second && store.tabGroups(in: sid).map(\.title) == ["First"], "⌘Z takes the second tidy back")
+        expect(store.undoTidy() && store.tabGroups(in: sid).isEmpty && rows() == Array(second.prefix(2)) + first,
+               "the next ⌘Z takes the first one back, under the tabs opened since")
+        expect(!store.undoTidy() && store.item(closed) == nil, "then ⌘Z is the closed tab's again")
+
+        // A tab pinned out of its group stays pinned; the rest of the group comes loose.
+        tidy("Third")
+        let pinned = store.tabGroups(in: sid)[0].children[0]
+        store.moveItem(pinned, to: space.pinnedContainerID, index: nil)
+        expect(store.undoTidy() && store.isPinned(pinned) && store.tabGroups(in: sid).isEmpty && !rows().contains(pinned),
+               "a tab pinned since the tidy stays pinned")
+        // A tidy with no tab left in its group is passed over for the one before it.
+        tidy("Fourth")
+        let fourth = store.tabGroups(in: sid)[0].id
+        open(1, "fifth")
+        let fifth = rows()[0]
+        tidy("Fifth")
+        store.moveItem(fifth, to: space.pinnedContainerID, index: nil)
+        expect(store.undoTidy() && store.item(fourth) == nil && store.isPinned(fifth), "a press of ⌘Z always takes something back")
+        // A close in between keeps its turn: the tidies before it are no longer ⌘Z's.
+        tidy("Sixth")
+        store.archiveTab(store.tabGroups(in: sid)[0].children[0], reason: .manual)
+        expect(!store.undoTidy(), "a tab closed since the tidies comes back first")
+        expect(store.integrityProblems().isEmpty, "the sidebar stays sound")
+    }
+
+    /// Library ▸ Archived Tabs' Restore on several picked rows: they stand in Today as they were listed, a folder's tab is
+    /// back in its folder, and one ⌘Z sends them back to their places in the archive, but not one opened or moved since.
+    @MainActor
+    private static func restoresPickedArchivedTabsTogether() {
+        let clock = ManualScheduler()
+        let store = AppComposition(clock: clock).store
+        let space = store.createSpace(title: "Picks", emoji: "📥"), work = store.createSpace(title: "Work", emoji: "💼")
+        let sid = space.id, today = space.todayContainerID
+        store.focusSpace(sid)
+        let stays = store.createTab(url: "https://example.org/picks/stays", in: sid, select: true).id
+        let ids = (0..<5).map { store.createTab(url: "https://example.org/picks/\($0)", in: sid, select: false).id }
+        let folder = store.createFolder(named: "Kept", in: space.pinnedContainerID)
+        store.moveItem(ids[4], to: folder.id, index: nil)
+        for id in ids {
+            clock.advance(by: 1)
+            store.archiveTab(id, reason: .manual)
+        }
+        func archived() -> [UUID] { store.archive.map(\.id).filter(ids.contains) }
+        func rows() -> [UUID] { store.item(today)!.children }
+        let before = archived()
+        expect(before == ids.reversed(), "the archive lists them newest first")
+        // Picked in the list's order: 4 (its folder's), 3 and 1; 2 and 0 stay archived.
+        func restore(_ picks: [UUID], into route: UUID? = nil) -> [UUID] { store.restoreArchived(picks: picks.map { (id: $0, space: route) }) }
+        expect(restore([ids[4], ids[3], ids[1]]) == [ids[4], ids[3], ids[1]], "Restore says which came back, in the list's order")
+        expect(rows() == [ids[3], ids[1], stays], "they stand at the top of Today as they were listed")
+        expect(store.item(folder.id)?.children == [ids[4]], "the folder's tab is back in it")
+        expect(archived() == [ids[2], ids[0]] && store.selectedTabID == stays, "the others stay archived, and the open tab stays open")
+        expect(store.undoRestoredPicks() && archived() == before && rows() == [stays] && store.item(folder.id)?.children == [],
+               "one ⌘Z sends all three back to their places in the archive")
+        expect(!store.undoRestoredPicks(), "once")
+
+        // Opened, loaded or moved since: the user's again.
+        _ = restore([ids[3], ids[2], ids[1], ids[0]])
+        clock.advance(by: 1)
+        store.selectTab(ids[3])
+        store.moveItem(ids[1], to: space.pinnedContainerID, index: nil)
+        expect(store.undoRestoredPicks(isLoaded: { $0 == ids[2] }) && archived() == [ids[4], ids[0]],
+               "⌘Z sends back only the tab nobody touched")
+        expect(rows().contains(ids[3]) && rows().contains(ids[2]) && store.isPinned(ids[1]), "the opened, the loaded and the moved tab stay")
+
+        // A tab closed since comes back first, and so does a Peek.
+        _ = restore([ids[4], ids[0]])
+        store.archiveTab(ids[2], reason: .manual)
+        expect(!store.undoRestoredPicks(), "a tab closed since the restore is ⌘Z's")
+        _ = restore([ids[2]], into: work.id)
+        expect(store.item(ids[2])?.parentID == work.todayContainerID, "Air Traffic Control's space takes the tab")
+        clock.advance(by: 1)
+        expect(!store.undoRestoredPicks(peek: .init(url: "https://example.org/peek", tabID: nil, closedAt: clock.now)), "a Peek closed since is ⌘Z's")
+        expect(store.undoRestoredPicks() && archived().first == ids[2], "without it the tab goes back")
+        expect(store.integrityProblems().isEmpty, "the sidebar stays sound")
+    }
+
+    /// "Remove all headers" on a Tidy Tabs header: every header of its space goes, the open tabs stay in their order, a
+    /// closed tab stays closed, and other spaces keep theirs.
+    // promise: #3337
+    @MainActor
+    private static func removeAllHeadersLeavesTheTabsInPlace() {
+        let store = AppComposition(clock: ManualScheduler()).store
+        func tidied(_ title: String) -> (sid: UUID, today: UUID, headers: [UUID]) {
+            let space = store.createSpace(title: title, emoji: "🧹")
+            for i in 0..<7 { store.createTab(url: "https://example.org/\(title)/\(i)", in: space.id, select: false) }
+            let loose = store.looseTodayTabs(space.id).map(\.id)
+            store.applyTidy(TidyTabs.plan([.init(name: "A", tabs: [1, 3]), .init(name: "B", tabs: [0, 4, 5])], tabCount: loose.count,
+                                          existingGroups: []), tabIDs: loose, in: space.id)
+            return (space.id, space.todayContainerID, store.tabGroups(in: space.id).map(\.id))
+        }
+        let other = tidied("Other"), it = tidied("Tidied")
+        func rows() -> [UUID] { store.item(it.today)!.children }
+        let closed = store.item(it.headers[0])!.children[1]
+        store.archiveTab(closed, reason: .manual)
+        let order = store.tabs(under: it.today).map(\.id)
+        expect(it.headers.count == 2 && order.count == 6 && !store.canTidy(it.sid), "two groups and a closed tab to start from")
+        expect(store.headersToRemove(with: it.headers[0]) == it.headers && store.headersToRemove(with: rows()[0]).isEmpty,
+               "a header offers it, a tab doesn't")
+        store.removeAllGroupHeaders(with: it.headers[1])
+        expect(rows() == order && store.tabGroups(in: it.sid).isEmpty && it.headers.allSatisfy { store.item($0) == nil },
+               "every header goes and the tabs stay in their order")
+        expect(store.item(closed) == nil && !store.undoTidy(), "the closed tab stays closed, and ⌘Z has no tidy to take back")
+        expect(store.canTidy(it.sid), "Tidy is offered again")
+        expect(store.tabGroups(in: other.sid).map(\.id) == other.headers, "another space keeps its groups")
+        store.removeGroupHeader(other.headers[0])
+        expect(store.headersToRemove(with: other.headers[1]).isEmpty, "the only header has Remove header alone")
+        store.removeAllGroupHeaders(with: other.headers[1])
+        expect(store.tabGroups(in: other.sid).count == 1 && store.integrityProblems().isEmpty, "and the sidebar stays sound")
     }
 
     /// Only successfully considered request IDs are consumed, including when requests fit a prefix.

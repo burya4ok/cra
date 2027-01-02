@@ -4,6 +4,7 @@
 # minimized ones on top, where macOS lands them. Close closes them all, minimized ones and with Cra hidden
 # (⌘H) too, which Close Little Windows left open before.
 budget rss=800 stalls50=20
+requires alone reads which windows lie in front; while another Cra is the app in front, macOS puts a window ordered to the front behind its window (2 Jan 2027)
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "defaultLinkDestination": {"littleWindow": {}}}
 pace 0.5
 

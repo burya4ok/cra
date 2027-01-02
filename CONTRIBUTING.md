@@ -57,7 +57,7 @@ new feature fits when:
 - **Nothing leaves the Mac.** No account, server or cloud AI, and no new kind of data in the
   opt-in usage stats or the daily check-in that counts users (docs/sharing.md). Its switch is
   reported like every other one, so how many people use it shows. On-device Apple Intelligence is fine, and the feature stays hidden when it's
-  off, like Tidy Tabs.
+  off, like Tidy Tabs. A roadmap vote goes only when someone clicks Vote and says yes.
 - **It stays out of the way.** People who never use it don't see new settings, badges or
   prompts.
 - **One person can keep it working.** Cra has one maintainer and a UI that changes most

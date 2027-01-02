@@ -1,0 +1,3 @@
+#3334  Packages/CraCore/Tests/CraCoreTests/TidyTabsTests.swift::undoLeavesATabWhereItWasPutSinceTheTidy  a1d6a95b98f5
+#3334  Tests/Scenarios/tidy-tabs-undo-each.scenario  eb4f1ed59d35
+#3334  Tests/StoreTests.swift::undoTakesBackEachTidy  53133765e83b

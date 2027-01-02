@@ -7,7 +7,8 @@
 An open discussion in Ideas older than DAYS is closed, with a comment saying why:
 as resolved when it is labelled `shipped`, however many upvotes it has, and as outdated
 when it has fewer than VOTES upvotes (the author's own counts as one). Pinned discussions
-and ideas labelled `planned` that haven't shipped are never closed. Whoever finds that an
+and ideas labelled `planned` or `ballot` (up for votes on crabrowser.app/roadmap, whose votes
+GitHub doesn't see) that haven't shipped are never closed. Whoever finds that an
 idea shipped adds the label; declined ideas are closed by hand (see the "Start here" post).
 
 Runs weekly from .github/workflows/ideas-housekeeping.yml. Needs a token that can
@@ -22,7 +23,7 @@ REPO = "crabrowser/cra"
 CATEGORY = "ideas"
 DAYS = 14
 VOTES = 4
-KEEP_LABEL = "planned"
+KEEP_LABELS = {"planned", "ballot"}
 SHIPPED_LABEL = "shipped"
 
 COMMENT = f"""Closing this idea: it has been open for {DAYS} days with fewer than {VOTES} upvotes, \
@@ -87,7 +88,7 @@ def reason(idea, now):
         return None
     if SHIPPED_LABEL in labels:
         return "RESOLVED"
-    return "OUTDATED" if idea["upvoteCount"] < VOTES and KEEP_LABEL not in labels else None
+    return "OUTDATED" if idea["upvoteCount"] < VOTES and not KEEP_LABELS & labels else None
 
 
 def close(idea, why):

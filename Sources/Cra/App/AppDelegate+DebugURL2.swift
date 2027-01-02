@@ -246,6 +246,18 @@ extension AppDelegate {
             CraLog.note("library restore \(text): " + ((main.shell.sidebarHost as? SidebarView)?.debugLibraryRestore(text) ?? "no sidebar"))
             return true
         }
+        // libraryPicks=<label>: "library picks <label>: <url> | <url> drawn=2", the rows picked on Library ▸ Archived Tabs, or "none".
+        if let label = dict["libraryPicks"] {
+            CraLog.note("library picks \(label): " + ((main.shell.sidebarHost as? SidebarView)?.debugLibrary?.debugPicks ?? "no library"))
+            return true
+        }
+        // libraryRowMenu=<text in its address>[&pick=<n>]: that archived row's menu, "library row menu n=b: Restore | Copy Link | -
+        // | Remove from Archive", its item number n picked.
+        if let text = dict["libraryRowMenu"] {
+            let menu = (main.shell.sidebarHost as? SidebarView)?.debugLibrary?.debugArchivedMenu(text, pick: dict["pick"].flatMap(Int.init))
+            CraLog.note("library row menu \(text): \(menu ?? "no library")")
+            return true
+        }
         // libraryArchive=<label>: "library archive <label>: <url> | <url>", the archived tabs' pages, newest first, or "empty".
         if let label = dict["libraryArchive"] {
             let urls = store.archive.compactMap { $0.item.tab?.url }

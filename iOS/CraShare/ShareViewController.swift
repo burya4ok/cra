@@ -113,8 +113,9 @@ final class ShareViewController: UIViewController, UIAdaptivePresentationControl
         heart.frame = CGRect(x: bounds.midX - 55, y: mid - 108 - 50, width: 110, height: 100)
         check.frame = heart.frame.offsetBy(dx: 0, dy: -4)
         savedLabel.frame = CGRect(x: 0, y: mid - 36 - 30, width: bounds.width, height: 60)
-        picker.frame = CGRect(x: bounds.midX - 119.5, y: mid + 50 - 23.5, width: 239, height: 47)
-        let doneWidth = min(334, bounds.width - 40)
+        let pickerWidth = SharePickerLayout.pickerWidth(content: picker.intrinsicContentSize.width, sheet: bounds.width)
+        picker.frame = CGRect(x: bounds.midX - pickerWidth / 2, y: mid + 50 - 23.5, width: pickerWidth, height: 47)
+        let doneWidth = SharePickerLayout.doneWidth(sheet: bounds.width)
         doneButton.frame = CGRect(x: bounds.midX - doneWidth / 2, y: bounds.height - 66 - 53, width: doneWidth, height: 53)
     }
 
@@ -146,6 +147,7 @@ final class ShareViewController: UIViewController, UIAdaptivePresentationControl
         picker.configuration = config
         picker.contentHorizontalAlignment = .leading
         picker.accessibilityValue = label
+        view.setNeedsLayout()
         if picker.viewWithTag(7) == nil {
             let chevrons = UIImageView(image: UIImage(systemName: "chevron.up.chevron.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)))
             chevrons.tintColor = .white

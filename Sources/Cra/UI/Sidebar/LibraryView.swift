@@ -84,6 +84,14 @@ final class LibraryView: NSView {
     /// Scenarios: see LibraryListView.debugTipStays.
     func debugTipStays(_ done: @escaping (String) -> Void) { list.debugTipStays(done) }
 
+    /// Lets go of the rows picked on Archived Tabs (ArchivePicks), which Esc does before it leaves the Library; false with
+    /// none picked.
+    func endPicks() -> Bool { list.endPicks() }
+
+    /// Scenarios: see LibraryListView.debugPicks and debugArchivedMenu.
+    var debugPicks: String { list.debugPicks }
+    func debugArchivedMenu(_ text: String, pick: Int?) -> String { list.debugArchivedMenu(text, pick: pick) }
+
     /// Scenarios: see LibraryListView.debugRestore.
     func debugRestore(_ text: String) -> String { list.debugRestore(text) }
 
@@ -163,6 +171,7 @@ final class LibraryView: NSView {
     /// Esc in the Library (its view, or its search field): it leaves the Library, and with no page open in the user's
     /// full screen Arc's leaves full screen at once instead (#1398).
     private func escapeInLibrary() {
+        if endPicks() { return }
         if (window?.windowController as? MainWindowController)?.escapeLeavesWindowFullscreen(NSApp.currentEvent, origin: .window,
                                                                                               from: "the Library", inLibrary: true) == true { return }
         actions.closeLibrary()
@@ -535,6 +544,8 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
     var switchKnob = NSColor.white
     private var query = ""
     private var rows: [Row] = []
+    /// The rows picked on Archived Tabs with ⌘- and ⇧-click (ArchivePicks).
+    private var picked = SidebarRowPicks.State() { didSet { if picked.picks != oldValue.picks { showPicks() } } }
     private var mediaHiddenObserver: NSObjectProtocol?
     /// Its rows re-check the pointer as they scroll under it (#1546).
     private var scrollHover: NSObjectProtocol?
@@ -845,6 +856,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         let inPlace = !pageChanged && (page == .downloads || page == .boosts)
             && ListRefresh.inPlace(old: rows.map(\.refreshKey), new: out.map(\.refreshKey))
         rows = out
+        picked = ArchivePicks.kept(picked, rows: archivedRows)
         needsLayout = true
         let wasHidden = empty.isHidden
         empty.isHidden = !out.isEmpty || (page == .media && mediaContent == .introduction) || (page == .easels && easelEntries == nil)
@@ -1206,14 +1218,81 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
             let v = tableView.makeView(withIdentifier: .init("item"), owner: nil) as? LibraryItemCell ?? LibraryItemCell()
             v.identifier = .init("item")
             v.showArchived(e, icon: favicons.image(forKey: e.item.tab?.faviconKey), colors: colors,
-                           preview: { [actions] in actions.previewArchived(e) },
-                           restore: { [actions] in actions.restoreArchived(e.id) },
-                           remove: { [store] in store.removeFromArchive(e.id) })
+                           picked: picked.picks.contains(e.id),
+                           click: { [weak self] in self?.clickArchived(e, modifiers: $0) },
+                           restore: { [weak self] in self?.restoreArchived(from: e.id) },
+                           remove: { [weak self] in self?.removeArchived(from: e.id) })
             return v
         }
     }
 
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { false }
+
+    // MARK: Picked rows (Archived Tabs)
+
+    private var archivedRows: [UUID] { rows.compactMap { if case .archived(let e) = $0 { return e.id } else { return nil } } }
+
+    /// ⌘ and ⇧ pick rows (ArchivePicks); a plain click previews the page and lets the picks go. The keys leave the search
+    /// field with a pick, so Esc lets the picks go and ⌘Z takes a restore back.
+    private func clickArchived(_ e: ArchivedItem, modifiers: NSEvent.ModifierFlags) {
+        guard let range = SidebarRowPicks.picks(command: modifiers.contains(.command), shift: modifiers.contains(.shift)) else {
+            picked = .init()
+            return actions.previewArchived(e)
+        }
+        picked = ArchivePicks.click(e.id, range: range, rows: archivedRows, state: picked)
+        window?.makeFirstResponder(nil)
+    }
+
+    /// Lets the picks go; false with none.
+    func endPicks() -> Bool {
+        guard !picked.picks.isEmpty else { return false }
+        picked = .init()
+        return true
+    }
+
+    /// The tabs an action on `id`'s row takes: every pick when it is one of several.
+    private func acted(on id: UUID) -> [UUID] { ArchivePicks.acted(on: id, picks: picked.picks, rows: archivedRows) }
+
+    private func restoreArchived(from id: UUID) {
+        let ids = acted(on: id)
+        if ids.count > 1 { actions.restoreArchivedPicks(ids) } else { actions.restoreArchived(id) }
+    }
+
+    private func removeArchived(from id: UUID) { store.removeFromArchive(acted(on: id)) }
+
+    private func copyArchivedLinks(from id: UUID) {
+        let ids = Set(acted(on: id))
+        let urls = rows.compactMap { row -> String? in if case .archived(let e) = row, ids.contains(e.id) { e.item.tab?.url } else { nil } }
+        CopyURL.put(CleanURL.links(urls), on: AppDelegate.pasteboard)
+        if ids.count > 1 { actions.showToast(L10n.tr("Copied item links")) }
+    }
+
+    /// The rows in sight drawn picked or not, in place, so the one under the pointer keeps its buttons.
+    private func showPicks() {
+        let visible = table.rows(in: table.visibleRect)
+        for i in visible.location..<(visible.location + visible.length) where rows.indices.contains(i) {
+            guard case .archived(let e) = rows[i] else { continue }
+            (table.view(atColumn: 0, row: i, makeIfNecessary: false) as? LibraryItemCell)?.picked = picked.picks.contains(e.id)
+        }
+    }
+
+    /// Scenarios: the picked rows' addresses in the list's order, and how many rows are drawn picked.
+    var debugPicks: String {
+        let urls = rows.compactMap { row -> String? in if case .archived(let e) = row, picked.picks.contains(e.id) { e.item.tab?.url } else { nil } }
+        let drawn = rows.indices.filter { (table.view(atColumn: 0, row: $0, makeIfNecessary: false) as? LibraryItemCell)?.picked == true }.count
+        return "\(urls.isEmpty ? "none" : urls.joined(separator: " | ")) drawn=\(drawn)"
+    }
+
+    /// Scenarios: the menu of the archived row whose address holds `text`, its item number `pick` picked.
+    func debugArchivedMenu(_ text: String, pick: Int?) -> String {
+        guard let e = rows.lazy.compactMap({ row -> ArchivedItem? in if case .archived(let e) = row { e } else { nil } })
+            .first(where: { $0.item.tab?.url.contains(text) == true }) else { return "no row" }
+        let menu = NSMenu()
+        fillArchivedMenu(menu, for: e)
+        let titles = menu.items.map { $0.isSeparatorItem ? "-" : $0.title }.joined(separator: " | ")
+        if let pick, menu.items.indices.contains(pick) { menu.performActionForItem(at: pick) }
+        return titles
+    }
 
     /// A click on a download: a picture grows out of its row into Media's preview, as in Arc (#2320).
     private func previewDownload(_ entry: DownloadHistory.Entry, from tile: NSRect?) -> Bool {
@@ -1296,17 +1375,20 @@ extension LibraryListView: NSMenuDelegate {
             MenuItems.add(menu, L10n.tr("Share Boost…"), enabled: BoostInstall.canShare(b)) { BoostInstall.share(b, toast: toast) }
             MenuItems.add(menu, L10n.tr("Delete")) { BoostStore.shared.delete(b.id) }
         case .archived(let e):
-            let actions = actions, store = store
-            MenuItems.add(menu, L10n.tr("Restore")) { actions.restoreArchived(e.id) }
-            MenuItems.add(menu, L10n.tr("Copy Link")) {
-                CopyURL.put(CleanURL.withoutTrackers(e.item.tab?.url ?? ""), on: AppDelegate.pasteboard)
-            }
-            menu.addItem(.separator())
-            MenuItems.add(menu, L10n.tr("Remove from Archive")) { store.removeFromArchive(e.id) }
+            fillArchivedMenu(menu, for: e)
         case .download(let d):
             // Arc's Download Context Menu, the tray's too (#272).
             DownloadRowMenu.fill(menu, for: d)
         }
+    }
+
+    /// An archived row's menu, for every picked row when it is one of several (ArchivePicks).
+    private func fillArchivedMenu(_ menu: NSMenu, for e: ArchivedItem) {
+        let count = acted(on: e.id).count
+        MenuItems.add(menu, ArchivePicks.restoreTitle(count)) { [weak self] in self?.restoreArchived(from: e.id) }
+        MenuItems.add(menu, ArchivePicks.copyTitle(count)) { [weak self] in self?.copyArchivedLinks(from: e.id) }
+        menu.addItem(.separator())
+        MenuItems.add(menu, ArchivePicks.removeTitle(count)) { [weak self] in self?.removeArchived(from: e.id) }
     }
 }
 
@@ -1362,8 +1444,11 @@ private final class LibraryItemCell: NSView, NSDraggingSource {
     private var download: DownloadHistory.Entry?
     private var isDownloadRow = false
     private var restore: (() -> Void)?
-    /// A click on an archived tab's row, clear of its buttons: its page in a Peek, as in Arc (#2320).
-    private var preview: (() -> Void)?
+    /// A click on an archived tab's row, clear of its buttons, with the keys held: its page in a Peek, as in Arc (#2320), or
+    /// with ⌘ or ⇧ the row picked (ArchivePicks).
+    private var clickArchived: ((NSEvent.ModifierFlags) -> Void)?
+    /// An archived tab's row picked with ⌘- or ⇧-click.
+    var picked = false { didSet { if picked != oldValue { refreshHover() } } }
     /// An archived tab's hover buttons (Arc 1.172.1): the bin removes it from the archive, the
     /// curved arrow brings it back.
     private var remove: (() -> Void)?
@@ -1428,15 +1513,16 @@ private final class LibraryItemCell: NSView, NSDraggingSource {
 
     override var isFlipped: Bool { true }
 
-    func showArchived(_ e: ArchivedItem, icon image: NSImage?, colors: SidebarColors, preview: @escaping () -> Void,
-                      restore: @escaping () -> Void, remove: @escaping () -> Void) {
+    func showArchived(_ e: ArchivedItem, icon image: NSImage?, colors: SidebarColors, picked: Bool,
+                      click: @escaping (NSEvent.ModifierFlags) -> Void, restore: @escaping () -> Void, remove: @escaping () -> Void) {
         self.colors = colors
         download = nil
         listed = nil
         isDownloadRow = false
         progressBadge.isHidden = true
         answers.show(nil, dark: colors.isDark)
-        self.preview = preview
+        self.picked = picked
+        clickArchived = click
         self.restore = restore
         self.remove = remove
         let ink: NSColor = colors.isDark ? .white : .black
@@ -1459,7 +1545,8 @@ private final class LibraryItemCell: NSView, NSDraggingSource {
         self.colors = colors
         isDownloadRow = true
         self.listed = listed
-        preview = nil
+        picked = false
+        clickArchived = nil
         restore = nil
         remove = nil
         let ink: NSColor = colors.isDark ? .white : .black
@@ -1519,7 +1606,8 @@ private final class LibraryItemCell: NSView, NSDraggingSource {
     }
 
     private func refreshHover() {
-        card.layer?.backgroundColor = (hovering ? colors.hoverFill : .clear).cgColor
+        // A picked row draws as one in the sidebar, the same under the pointer (SidebarColors.pickedFill).
+        card.layer?.backgroundColor = (picked ? colors.pickedFill : hovering ? colors.hoverFill : .clear).cgColor
     }
 
     override func layout() {
@@ -1594,6 +1682,7 @@ private final class LibraryItemCell: NSView, NSDraggingSource {
             return
         }
         if !restoreButton.isHidden, restoreButton.frame.contains(p) { restore?(); return }
+        if let clickArchived { return clickArchived(event.modifierFlags) }
         click()
     }
 
@@ -1603,7 +1692,7 @@ private final class LibraryItemCell: NSView, NSDraggingSource {
     static var openInApp: (URL) -> Void = { NSWorkspace.shared.open($0) }
 
     func click() {
-        guard let download else { preview?(); return }
+        guard let download else { return }
         if previewDownload?(download, tileOnScreen) != true { Self.openInApp(URL(fileURLWithPath: download.path)) }
     }
 

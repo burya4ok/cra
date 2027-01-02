@@ -1895,6 +1895,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             EaselShare.offer(url, over: main.window, from: "another app")
             return
         }
+        // The roadmap's Vote (crabrowser.app/roadmap): asked about first, as a boost is.
+        if RoadmapVoting.isVoteLink(url) {
+            main.showWindow(nil)
+            if !HitchMonitor.background { NSApp.activate(ignoringOtherApps: true) }
+            RoadmapVoting.offer(url, over: main.window, from: "another app")
+            return
+        }
         // A page in a named tab container (`ext+container:`, the Firefox extension's format, #1716): asked about first.
         if ContainerLink.isLink(url) {
             let normal = useNormalWindow()
@@ -3806,11 +3813,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         guard Shortcut("z", .command).matches(event), !easelHasKey(event), let owner = browser ?? main else { return false }
         if textFieldHasKey(event) { return undoNewGroupFromNameField(event, in: owner) }
         // The last thing to undo may be a new group or a tidy (Arc's "Undo Tidy Tabs"); a tab closed since comes first.
-        if undoNewGroup(in: owner) || store.undoTidy() || undoDeleteSpace(in: owner) || undoRemoveFavorite(in: owner) { return true }
+        if undoRestoredPicks(in: owner) || undoNewGroup(in: owner) || store.undoTidy() || undoDeleteSpace(in: owner) || undoRemoveFavorite(in: owner) { return true }
         // ⇧⌘T's reopen, counted as its use, but with ⌘Z's own step after Delete Folder (#1207).
         store.recordCommandUse("reopenClosedTab")
         reopenClosedTab(undo: true, in: owner)
         return true
+    }
+
+    /// ⌘Z's undo of the Library's Restore on several picked rows, in the front window, unless a Peek closed since comes back
+    /// first. A tab whose page is loaded by now stays.
+    private func undoRestoredPicks(in owner: MainWindowController) -> Bool {
+        guard keyLittleWindow == nil, !owner.isIncognito else { return false }
+        let loaded = owner.sidebarUI.awakeTabIDs
+        return store.undoRestoredPicks(peek: owner.closedPeek, isLoaded: loaded.contains)
     }
 
     /// ⌘Z's undo of New Group with Tab or New Group with N Tabs in the front window, unless a Peek closed since comes back

@@ -45,9 +45,17 @@ and leaves out the display. `feel` needs the 120 Hz display of the baseline's Ma
 release, so ten changes that each cost 2 % show as the 20 % they are. `Tests/test_slower.py` fails when a row report.py can
 give has no baseline.
 
+`Tests/Speed/m2-max-<version>.json` is a later release measured the same way, for the question "slower than the last one?": give
+that file and that release's app to the same commands. A release never replaces the fixed baseline. 1.0.9 is saved (2 Jan 2027).
+Beside 1.0.8 its start and hiding the sidebar looked slower at first. Measured in turn on the same day, 1.0.8 took as long: the
+Mac was slower that day, not the build. `judge` does that second look by itself.
+
 - `measure` starts at a load of up to half the cores: this Mac rests at four to five of its twelve.
-- A released app refuses a copy's test commands under its own signature. The baseline's was signed again ad hoc, with only
-  its `com.apple.security.*` entitlements; the code is the released one.
+- 1.0.8 refuses a copy's test commands under its own signature. The baseline's was signed again ad hoc, with only its
+  `com.apple.security.*` entitlements; the code is the released one. 1.0.9 was measured as released. Signed again like 1.0.8 it
+  measured the same in `launch` and `actions`.
+- How long hiding the sidebar holds the main thread follows what else the Mac does (20 to 51 ms for 1.0.8 within two hours),
+  so compare that row only between builds measured in turn.
 - "start → window open" moved from 302 to 473 ms between rounds of the same build. A slower start shows only when it is
   past the slowest of those, so look at that row by hand when a change touches launch.
 

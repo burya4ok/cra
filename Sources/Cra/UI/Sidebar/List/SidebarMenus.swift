@@ -62,13 +62,16 @@ enum SidebarMenus {
 
     // MARK: Tab groups
 
-    /// Arc's Tab Group Context Menu: one item, "Remove header" (the tabs stay, loose). On Open folders on cards, the
-    /// group's menu as on any group (cardsGroup).
+    /// Arc's Tab Group Context Menu: one item, "Remove header" (the tabs stay, loose), and Cra's own "Remove all headers"
+    /// where the space has more than one (#3337). On Open folders on cards, the group's menu as on any group (cardsGroup).
     static func tabGroup(_ id: UUID, list: SpaceListView) -> NSMenu {
         if list.store.settings.folderCards, let item = list.store.item(id) { return cardsGroup(item, list: list) }
         let menu = menu()
         if let item = list.store.item(id) { colorRow(menu, item, list: list) }
         add(menu, L10n.tr("Remove header")) { list.store.removeGroupHeader(id) }
+        if !list.store.headersToRemove(with: id).isEmpty {
+            add(menu, L10n.tr("Remove all headers")) { list.store.removeAllGroupHeaders(with: id) }
+        }
         return menu
     }
 

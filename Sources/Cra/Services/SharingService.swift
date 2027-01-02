@@ -246,6 +246,22 @@ final class SharingService {
         show([stats.json()], name: "Cra Usage Stats")
     }
 
+    // MARK: - Roadmap votes
+
+    /// The ideas open for votes, nil when the site doesn't answer. Only after a click on Vote (RoadmapVoting).
+    func readBallot(_ done: @escaping @MainActor (RoadmapVote.Ballot?) -> Void) {
+        session.dataTask(with: Sharing.votesURL(base: endpointBase)) { data, response, _ in
+            let ok = (response as? HTTPURLResponse)?.statusCode == 200
+            let ballot = ok ? data.flatMap { try? JSONDecoder().decode(RoadmapVote.Ballot.self, from: $0) } : nil
+            Task { @MainActor in done(ballot) }
+        }.resume()
+    }
+
+    func sendVote(_ ticket: RoadmapVote.Ticket, _ done: @escaping @MainActor (Bool) -> Void) {
+        guard mayReport, store?.settings.sendAnonymousData == true else { return done(false) }
+        post(ticket.json(), to: Sharing.votesURL(base: endpointBase), done: done)
+    }
+
     // MARK: - Network
 
     private func post(_ body: Data, to url: URL, done: @escaping @MainActor (Bool) -> Void) {

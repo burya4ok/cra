@@ -277,6 +277,38 @@
 			<string>%lld tabs</string>
 		</dict>
 	</dict>
+	<key>Restore %lld Tabs</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Restore %lld Tab</string>
+			<key>other</key>
+			<string>Restore %lld Tabs</string>
+		</dict>
+	</dict>
+	<key>Remove %lld Tabs from Archive</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Remove %lld Tab from Archive</string>
+			<key>other</key>
+			<string>Remove %lld Tabs from Archive</string>
+		</dict>
+	</dict>
 	<key>%lld tabs haven’t been touched in a while</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

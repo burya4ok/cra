@@ -3746,6 +3746,44 @@ final class ShareExtensionTests: BrowserTestCase {
         XCTAssertTrue(again.waitForNonExistence(timeout: 8))
     }
 
+    // promise: #829
+    /// A place whose name needs more than the picker's usual 239 pt gets a wider one, and a short one goes back to it:
+    /// "Choose a Destination" and long Space names were cut off.
+    func testTheShareSheetsPickerIsWideEnoughForItsText() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cra-sync-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let long = "Research and Planning"
+        let sidebar = SpacesTests.macSidebar.replacingOccurrences(of: "\"Work\"", with: "\"\(long)\"")
+        XCTAssertNotEqual(sidebar, SpacesTests.macSidebar)
+        try Data(sidebar.utf8).write(to: folder.appendingPathComponent("sidebar.json"))
+        launch(["-CraOpenURL", fixtureBase + "/plain", "-CraSearch", "NO", "-CraSyncDir", folder.path])
+        waitForPage("Plain HTTP Fixture")
+        app.buttons["bar-tabs"].tap()
+        let tab = app.buttons["tab-card-0"]
+        waitUntilHittable(tab)
+        tab.tap()
+        waitUntilHittable(app.buttons["bar-menu"])
+
+        _ = openShareSheet()
+        let picker = app.buttons["share-destination"]
+        XCTAssertEqual(picker.frame.width, 239, accuracy: 0.5)
+        picker.tap()
+        waitUntilHittable(app.buttons[long])
+        app.buttons[long].tap()
+        let chosen = expectation(for: NSPredicate(format: "value == %@", long), evaluatedWith: picker)
+        wait(for: [chosen], timeout: 5)
+        XCTAssertGreaterThan(picker.frame.width, 245)
+        XCTAssertEqual(picker.frame.midX, app.buttons["share-done"].frame.midX, accuracy: 1)
+        keep("share-long-place")
+        picker.tap()
+        waitUntilHittable(app.buttons["iPhone Tabs"])
+        app.buttons["iPhone Tabs"].tap()
+        let short = expectation(for: NSPredicate(format: "value == 'iPhone Tabs'"), evaluatedWith: picker)
+        wait(for: [short], timeout: 5)
+        XCTAssertEqual(picker.frame.width, 239, accuracy: 0.5)
+    }
+
     func testDoneSavesThePageBeforeTheShareSheetCloses() {
         let done = sharePageThroughCra()
         XCTAssertTrue(done.waitForNonExistence(timeout: 8))

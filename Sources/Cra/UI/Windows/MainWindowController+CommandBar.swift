@@ -622,10 +622,11 @@ extension MainWindowController {
     /// Arc's "Tab restored to <space>. Click to view." (TabRestoredToast): a click leaves the Library and shows the
     /// tab in its space, while it is still open (scenario library-restore-stays). Arc's toast is gone once the tab
     /// shows (Arc 1.176, 1 Dec 2026: no toast in the picture of the shown tab; on its own it stays 4.85 s).
-    func toastRestoredTab(_ id: UUID) {
-        let title = store.spaceID(ofItem: id).flatMap { store.space($0)?.title } ?? ""
-        showToast(TabRestoredToast.text(spaceTitle: title)) { [weak self] in
-            guard let self, let tab = self.store.item(id), tab.isTab else {
+    /// Several restored at once (`ids`, in the list's order) share the toast, and a click shows the first one still open.
+    func toastRestoredTabs(_ ids: [UUID]) {
+        let titles = ids.map { id in store.spaceID(ofItem: id).flatMap { store.space($0)?.title } ?? "" }
+        showToast(TabRestoredToast.text(spaceTitles: titles)) { [weak self] in
+            guard let self, let id = ids.first(where: { self.store.item($0)?.isTab == true }), let tab = self.store.item(id) else {
                 CraLog.note("restored tab toast clicked: nothing to open")
                 return
             }

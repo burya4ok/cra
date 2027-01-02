@@ -12,4 +12,12 @@ struct TabRestoredToastTests {
     @Test func aSpaceWithNoNameIsSpace() {
         #expect(TabRestoredToast.text(spaceTitle: "") == "Tab restored to Space. Click to view.")
     }
+
+    /// Several tabs restored at once from the Library: one toast.
+    @Test func severalTabsShareOneToast() {
+        #expect(TabRestoredToast.text(spaceTitles: ["Work", "Work", "Work"]) == "3 tabs restored to Work. Click to view.")
+        #expect(TabRestoredToast.text(spaceTitles: ["", ""]) == "2 tabs restored to Space. Click to view.")
+        #expect(TabRestoredToast.text(spaceTitles: ["Work", "Home"]) == "2 tabs restored. Click to view.")
+        #expect(TabRestoredToast.text(spaceTitles: ["Work"]) == "Tab restored to Work. Click to view.")
+    }
 }

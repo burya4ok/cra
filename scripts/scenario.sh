@@ -670,6 +670,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_header("Location", urllib.parse.unquote(to.group(1)) if to else "/page.html")
             self.end_headers()
             return
+        # /api/votes: the roadmap's ballot (RoadmapVote), one idea open for votes.
+        if self.path == "/api/votes":
+            body = b'{"ideas":[{"id":1482,"title":"Pull to refresh on the Mac","votes":7}]}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         m = re.search(r"[?&]delay=([0-9.]+)", self.path)
         if m:
             time.sleep(float(m.group(1)))
@@ -679,9 +688,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         kind = self.headers.get("Content-Type")
-        # The install check-in is three short fields: logged whole, so a scenario can expect its id. Chromium's updater
-        # posts to it too (widevine-first-install), with a query.
-        shown = " " + " ".join(body.decode("utf-8", "replace").split()) if self.path.split("?")[0].endswith("/checkin") else ""
+        # The install check-in and a roadmap vote are three short fields: logged whole, so a scenario can expect them.
+        # Chromium's updater posts to the check-in too (widevine-first-install), with a query.
+        shown = " " + " ".join(body.decode("utf-8", "replace").split()) if self.path.split("?")[0].endswith(("/checkin", "/votes")) else ""
         print(f"POST {self.path} {len(body)} bytes {kind}{shown}", flush=True)
         # /echo: a form that posts and gets a page back (an order, a search), the page a reload asks about.
         if self.path.startswith("/echo"):
@@ -832,6 +841,7 @@ if ! takes_keyboard "$FILE"; then
     && app_env+=(DYLD_INSERT_LIBRARIES="$OUT/stays.dylib") || problem "stays.dylib did not build (stays-build.log)"
 fi
 CRA_DATA_DIR="$APP_DATA" CRA_COMMAND_FILE="$CMD" CRA_HITCH_LOG="$HITCH" CRA_MOTION_LOG="$MOTIONS" CRA_TEST_BACKGROUND=1 CRA_WEBKIT_HOSTS=localhost \
+  CRA_WIDEVINE_ASK_HOSTS=127.0.0.1 \
   CRA_ARC_DIR="$FIXTURES/Arc" CRA_FLAGS="${CRA_FLAGS:-}" \
   "${app_env[@]}" "$EXE" ${app_args[@]+"${app_args[@]}"} >"$OUT/stdout.log" 2>&1 &
 PID=$!

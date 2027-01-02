@@ -1,0 +1,49 @@
+# The Vote button on crabrowser.app/roadmap is a cra-vote: address (RoadmapVote). Cra reads the ballot, names the idea
+# as the site does, sends a vote only on a yes, and offers to take back one it has. A page can't ask without a click,
+# and with "Send anonymous data to Cra" off nothing is fetched or sent.
+# Six dialogs come and go, and AppDialog's panel stalls on each show and each close (as in boost-install).
+budget rss=700 stalls50=20
+pace 0.5
+seed votes.json {"votingID": "11111111-1111-4111-8111-111111111111", "ideas": []}
+env CRA_SHARING_ENDPOINT=${ORIGIN}
+
+# From another app: asked, and Cancel sends nothing.
+cra://debug?externalURL=cra-vote:1482
+expect-log vote link from another app offers idea 1482
+cra://debug?answerDialog=Cancel
+expect-log dialog Vote for “Pull to refresh on the Mac”\? answered Cancel
+reject-log POST /api/votes
+cra://debug?externalURL=cra-vote:1482
+wait 1
+cra://debug?answerDialog=Vote
+expect-log dialog Vote for “Pull to refresh on the Mac”\? answered Vote
+expect-log POST /api/votes .*"id" : "11111111-1111-4111-8111-111111111111", "idea" : 1482, "vote" : true
+expect-log vote for idea 1482 sent
+
+# Kept across a relaunch: the same link now offers to take the vote back, with the same ID.
+relaunch
+cra://debug?externalURL=cra-vote://1482
+expect-log vote link from another app offers to take back idea 1482
+cra://debug?answerDialog=Take Back Vote
+expect-log POST /api/votes .*"id" : "11111111-1111-4111-8111-111111111111", "idea" : 1482, "vote" : false
+expect-log vote taken back from idea 1482 sent
+
+# An idea that isn't on the ballot.
+cra://debug?externalURL=cra-vote:7
+expect-log vote link from another app: not on the ballot
+cra://debug?answerDialog=OK
+
+# A page's script can't ask without a click; a click on a link can.
+cra://open?url=${PAGE}?n=votelink
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+cra://debug?pageJS=location.href='cra-vote:1482'
+expect-log page 127\.0\.0\.1 can't ask for a vote \(no click\)
+cra://debug?cdp=Runtime.evaluate&params={"expression":"(a=>(a.href='cra-vote:1482',document.body.append(a),a.click(),'clicked'))(document.createElement('a'))","userGesture":true}
+expect-log vote link from 127\.0\.0\.1 offers idea 1482
+cra://debug?answerDialog=Cancel
+
+# Sending off: no ballot is read and no vote can go.
+cra://debug?sharing=send-off
+cra://debug?externalURL=cra-vote:1482
+expect-log vote link from another app: sending off, no vote
+cra://debug?answerDialog=OK
