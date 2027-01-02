@@ -22,6 +22,8 @@ final class ShareViewController: UIViewController, UIAdaptivePresentationControl
     private var place: MobileShareInbox.Place?
     private var direct: SharePinSession.Menu?
     private var suspended = false
+    /// Try Again reads the Spaces again first, then saves without another tap on Done.
+    private var savesOnceReady = false
     /// The Mac's Spaces as the app last read them.
     private var spaces: [MobileShareInbox.MacSpace] = []
 
@@ -88,7 +90,7 @@ final class ShareViewController: UIViewController, UIAdaptivePresentationControl
                 inboxFolder = folder
                 direct = menu
                 spaces = inbox.availableSpaces
-                place = inbox.lastPlace
+                place = inbox.place(keeping: place)
                 updatePicker()
                 picker.isEnabled = true
                 if suspended { suspend() }
@@ -189,6 +191,10 @@ final class ShareViewController: UIViewController, UIAdaptivePresentationControl
             }
         }
         doneButton.isEnabled = place != nil
+        if savesOnceReady {
+            savesOnceReady = false
+            doneTapped()
+        }
     }
 
     private func action(_ title: String, _ image: UIImage?, _ choice: MobileShareInbox.Place) -> UIAction {
@@ -280,6 +286,7 @@ final class ShareViewController: UIViewController, UIAdaptivePresentationControl
                 state = .ready
                 doneTapped()
             } else {
+                savesOnceReady = link != nil
                 state = .loading
                 loadPicker()
             }

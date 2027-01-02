@@ -32,6 +32,23 @@ struct SharePinsTests {
         #expect(inbox.lastPlace == .phone(.favorites))
     }
 
+    /// The sheet reads the inbox again after Try Again, and after another app was in front.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/829"))
+    func readingTheInboxAgainKeepsThePlaceOnScreen() {
+        let last = UUID(), chosen = UUID()
+        var inbox = MobileShareInbox()
+        inbox.macSpaces = [last, chosen].map { .init(id: $0, title: "Space", emoji: "", symbol: nil) }
+        inbox.lastSpaceID = last
+        #expect(inbox.place(keeping: nil) == .space(last))
+        #expect(inbox.place(keeping: .space(chosen)) == .space(chosen))
+        #expect(inbox.place(keeping: .phone(.favorites)) == .phone(.favorites))
+        inbox.sidebar = .init(hash: "locked", unlocked: [last])
+        #expect(inbox.place(keeping: .space(chosen)) == nil, "never the last Space in its stead")
+        inbox.sidebar = nil
+        inbox.macSpaces.removeLast()
+        #expect(inbox.place(keeping: .space(chosen)) == nil)
+    }
+
     @Test(.bug("https://github.com/crabrowser/cra/issues/829"))
     func sharingTheSamePageAgainKeepsTheFirstRequestUntilTheMacReplies() {
         let first = pin(0), second = pin(10)

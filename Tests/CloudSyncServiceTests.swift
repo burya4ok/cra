@@ -114,6 +114,7 @@ enum CloudSyncServiceTests {
         }
     }
 
+    // promise: #829
     private static func aSharedLinkWaitsForTheMacToUnlockTheSpace(_ data: URL) async {
         let server = InMemoryCloudSyncTransport.Server()
         let folder = data.appendingPathComponent("share/Cra", isDirectory: true)

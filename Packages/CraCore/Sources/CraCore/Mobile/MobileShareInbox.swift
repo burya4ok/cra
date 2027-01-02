@@ -140,6 +140,14 @@ public struct MobileShareInbox: Codable, Equatable {
         return sidebar == nil ? .phone(lastDestination) : nil
     }
 
+    /// The picker's place when the sheet reads the inbox again while it is open: the one on screen, never another in its
+    /// stead. Nil asks, as the Space on screen is gone or locked.
+    public func place(keeping shown: Place?) -> Place? {
+        guard let shown else { return lastPlace }
+        if case .space(let id) = shown, !availableSpaces.contains(where: { $0.id == id }) { return nil }
+        return shown
+    }
+
     /// Keeps a web page for the app. Anything but an http(s) address is refused; the same page
     /// for the same place waiting already is kept once. Returns whether it was kept.
     @discardableResult
