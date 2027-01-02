@@ -1,0 +1,31 @@
+# promise: #3334
+# Each ⌘Z takes back one Tidy Tabs, newest first. Only the last one could be taken back: after two, the second ⌘Z
+# reopened a tab closed long before and the first tidy's groups stayed. CRA_TIDY_FAKE_MODEL groups by site, so the six
+# seeded tabs become one group and a tab opened after that another. What ends it, and tabs moved elsewhere since, is
+# StoreTests.undoTakesBackEachTidy.
+env CRA_TIDY_FAKE_MODEL=1
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"showToolbar":false,"tidyTabs":true,"autoArchiveEnabled":false}
+seed windows.json {"sidebarWidth":347}
+seed sidebar.json {"version":1,"spaceOrder":["A0000000-0000-0000-0000-000000000001"],"spaces":[{"id":"A0000000-0000-0000-0000-000000000001","title":"Home","emoji":"🏠","theme":{"colors":["#8389FF","#8389FF"],"intensity":0.5,"noise":0,"appearance":"light","accent":"#8389FF","solid":true,"key":["#8389FF"]},"favoritesContainerID":"C0000000-0000-0000-0000-000000000011","pinnedContainerID":"C0000000-0000-0000-0000-000000000012","todayContainerID":"C0000000-0000-0000-0000-000000000013","createdAt":"2027-01-02T08:00:00Z"}],"items":[{"id":"C0000000-0000-0000-0000-000000000011","children":[],"isUnread":false,"createdAt":"2027-01-02T08:00:00Z","data":{"container":{"_0":{"favorites":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000012","children":[],"isUnread":false,"createdAt":"2027-01-02T08:00:00Z","data":{"container":{"_0":{"pinned":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000013","children":["E0000000-0000-0000-0000-000000000001","E0000000-0000-0000-0000-000000000002","E0000000-0000-0000-0000-000000000003","E0000000-0000-0000-0000-000000000004","E0000000-0000-0000-0000-000000000005","E0000000-0000-0000-0000-000000000006"],"isUnread":false,"createdAt":"2027-01-02T08:00:00Z","data":{"container":{"_0":{"today":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"E0000000-0000-0000-0000-000000000001","parentID":"C0000000-0000-0000-0000-000000000013","children":[],"isUnread":false,"createdAt":"2027-01-02T08:00:00Z","data":{"tab":{"_0":{"url":"http://127.0.0.1:9/?n=alpha","savedTitle":"Alpha"}}}},{"id":"E0000000-0000-0000-0000-000000000002","parentID":"C0000000-0000-0000-0000-000000000013","children":[],"isUnread":false,"createdAt":"2027-01-02T08:00:00Z","data":{"tab":{"_0":{"url":"http://127.0.0.1:9/?n=beta","savedTitle":"Beta"}}}},{"id":"E0000000-0000-0000-0000-000000000003","parentID":"C0000000-0000-0000-0000-000000000013","children":[],"isUnread":false,"createdAt":"2027-01-02T08:00:00Z","data":{"tab":{"_0":{"url":"http://127.0.0.1:9/?n=gamma","savedTitle":"Gamma"}}}},{"id":"E0000000-0000-0000-0000-000000000004","parentID":"C0000000-0000-0000-0000-000000000013","children":[],"isUnread":false,"createdAt":"2027-01-02T08:00:00Z","data":{"tab":{"_0":{"url":"http://127.0.0.1:9/?n=delta","savedTitle":"Delta"}}}},{"id":"E0000000-0000-0000-0000-000000000005","parentID":"C0000000-0000-0000-0000-000000000013","children":[],"isUnread":false,"createdAt":"2027-01-02T08:00:00Z","data":{"tab":{"_0":{"url":"http://127.0.0.1:9/?n=epsilon","savedTitle":"Epsilon"}}}},{"id":"E0000000-0000-0000-0000-000000000006","parentID":"C0000000-0000-0000-0000-000000000013","children":[],"isUnread":false,"createdAt":"2027-01-02T08:00:00Z","data":{"tab":{"_0":{"url":"http://127.0.0.1:9/?n=zeta","savedTitle":"Zeta"}}}}]}
+arg --host-resolver-rules=MAP nts.live 127.0.0.1
+budget rss=900 stalls50=30
+cra://debug?windowSize=1200x800
+until-log cra://debug?todayOrder=before today order before: http://127\.0\.0\.1:9/\?n=alpha \| http://127\.0\.0\.1:9/\?n=beta \| http://127\.0\.0\.1:9/\?n=gamma \| http://127\.0\.0\.1:9/\?n=delta \| http://127\.0\.0\.1:9/\?n=epsilon \| http://127\.0\.0\.1:9/\?n=zeta$
+cra://debug?tidy=1
+expect-log Tidy Tabs: completed 6 tabs, 1 proposed groups, 1 new, 0 joined$
+cra://debug?todayOrder=first
+expect-log today order first: 127\.0\.0\.1\{http://127\.0\.0\.1:9/\?n=alpha , http://127\.0\.0\.1:9/\?n=beta , http://127\.0\.0\.1:9/\?n=gamma , http://127\.0\.0\.1:9/\?n=delta , http://127\.0\.0\.1:9/\?n=epsilon , http://127\.0\.0\.1:9/\?n=zeta\}$
+
+# A tab opened since, tidied too.
+cra://open?url=${MUSIC}/page.html?n=radio
+expect-log n=radio HTTP
+cra://debug?tidy=1
+expect-log Tidy Tabs: completed 1 tabs, 1 proposed groups, 1 new, 0 joined$
+cra://debug?todayOrder=second
+expect-log today order second: .*nts\.live\{http://nts\.live[^ ]*n=radio\}
+
+cra://debug?key=z,6,1048576
+until-log cra://debug?todayOrder=one-back today order one-back: http://nts\.live[^ ]*n=radio \| 127\.0\.0\.1\{http://127\.0\.0\.1:9/\?n=alpha , http://127\.0\.0\.1:9/\?n=beta , http://127\.0\.0\.1:9/\?n=gamma , http://127\.0\.0\.1:9/\?n=delta , http://127\.0\.0\.1:9/\?n=epsilon , http://127\.0\.0\.1:9/\?n=zeta\}$
+cra://debug?key=z,6,1048576
+until-log cra://debug?todayOrder=both-back today order both-back: http://nts\.live[^ ]*n=radio \| http://127\.0\.0\.1:9/\?n=alpha \| http://127\.0\.0\.1:9/\?n=beta \| http://127\.0\.0\.1:9/\?n=gamma \| http://127\.0\.0\.1:9/\?n=delta \| http://127\.0\.0\.1:9/\?n=epsilon \| http://127\.0\.0\.1:9/\?n=zeta$
+cra://debug?checkStore=1

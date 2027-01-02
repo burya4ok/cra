@@ -1293,6 +1293,7 @@
   "TidyTabs.Proposal": {"source": "TidyTabs.swift", "struct": {"name": "String", "tabs": "[Int]"}, "made from": [["name", "String"], ["tabs", "[Int]"]]},
   "TidyTabs.Request": {"source": "TidyTabs.swift", "struct": {"tabs": "[TidyTabs.Tab]", "existingGroups": "[TidyTabs.ExistingGroup]", "listsExistingGroups": "Bool", "language": "String"}},
   "TidyTabs.Tab": {"source": "TidyTabs.swift", "struct": {"id": "UUID", "title": "String", "host": "String"}, "made from": [["id", "UUID"], ["title", "String"], ["host", "String"]]},
+  "TidyTabs.Undo": {"source": "TidyTabs.swift", "struct": {"spaceID": "UUID", "todayBefore": "[UUID]", "moved": "[UUID]"}, "made from": [["spaceID", "UUID"], ["todayBefore", "[UUID]"], ["moved", "[UUID]"]]},
   "TidyTitleRules": {"source": "TidyTitleRules.swift", "struct": {"sites": "[String: TidyTitleRules.Site]"}},
   "TidyTitleRules.Match": {"source": "TidyTitleRules.swift", "struct": {"pathEquals": "String?", "pathContainsRegex": "String?", "fragmentEquals": "String?", "fragmentContainsRegex": "String?"}},
   "TidyTitleRules.Rule": {"source": "TidyTitleRules.swift", "struct": {"match": "TidyTitleRules.Match?", "title": "TidyTitleRules.Title"}},

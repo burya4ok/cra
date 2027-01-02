@@ -245,7 +245,7 @@ final class SidebarStore {
 
     /// What ⌘Z takes back right after New Group with Tab or New Group with N Tabs (TabGroupEdits.MadeGroup), when the group
     /// was made, and the space whose collapsed Pinned it opened. Until a tab closes, a tidy runs or a favorite is removed,
-    /// each of which ⌘Z takes back first, as for lastTidy. In memory only.
+    /// each of which ⌘Z takes back first, as for tidiesToUndo. In memory only.
     @ObservationIgnored private var lastMadeGroup: (made: TabGroupEdits.MadeGroup, at: Date, collapsedPinned: UUID?)?
 
     // MARK: Archive
@@ -294,8 +294,8 @@ final class SidebarStore {
     /// Not saved, like Arc's.
     private(set) var tidiedTabs: [UUID: Set<UUID>] = [:]
 
-    /// What ⌘Z puts back: the last tidy, until a tab closes or a group's header is used.
-    @ObservationIgnored private var lastTidy: (spaceID: UUID, todayBefore: [UUID], moved: [UUID])?
+    /// What ⌘Z puts back, one a press, newest last: each tidy, until a tab closes or a group's header is used.
+    @ObservationIgnored private var tidiesToUndo: [TidyTabs.Undo] = []
 
     /// Run after a profile is named or renamed: the app tells Chromium (ChromiumProfileNames).
     @ObservationIgnored var onProfileNamesChanged: () -> Void = {}
@@ -4053,7 +4053,7 @@ extension SidebarStore {
     private func archiveOne(_ id: UUID, reason: ArchiveReason, clearBatchID: UUID? = nil, followSidebarOrder: Bool = false) -> Bool {
         guard let it = items[id], it.isTab else { return false }
         // ⌘Z now brings this tab back, not the tidy or the new group before it (Arc's undo stack).
-        lastTidy = nil
+        tidiesToUndo = []
         lastMadeGroup = nil
         let sid = spaceID(ofItem: id)
         // Each window and space that has it open, every space sharing it for a favorite.
@@ -4320,7 +4320,7 @@ extension SidebarStore {
         paneStates: [ReopenClosedTab.PaneState] = [],
         at date: Date? = nil
     ) {
-        lastTidy = nil
+        tidiesToUndo = []
         lastMadeGroup = nil
         closedPinnedTabs.removeAll { $0.id == id }
         closedPinnedTabs.insert(
@@ -4582,7 +4582,7 @@ extension SidebarStore {
         moveItems(tabs, to: group.id, index: nil)
 
         // Use the existing header undo without marking these tabs as processed by Apple Intelligence.
-        lastTidy = (sid, before, tabs)
+        keepTidyUndo(TidyTabs.Undo(spaceID: sid, todayBefore: before, moved: tabs))
         lastMadeGroup = nil
         touch()
         return group.id
@@ -4671,8 +4671,10 @@ extension SidebarStore {
             t.children = TidyTabs.order(today: rest, isGroup: { self.items[$0]?.isTabGroup == true }, grouped: [], newGroups: newGroups)
             items[today] = t
         }
-        lastTidy = moved.isEmpty ? nil : (sid, before, moved)
-        if !moved.isEmpty { lastMadeGroup = nil }
+        if moved.isEmpty { tidiesToUndo = [] } else {
+            keepTidyUndo(TidyTabs.Undo(spaceID: sid, todayBefore: before, moved: moved))
+            lastMadeGroup = nil
+        }
         if !automatic { markTidied(sid, tabIDs: tabIDs) }
         touch()
     }
@@ -4691,28 +4693,30 @@ extension SidebarStore {
         tidiedTabs[sid] = nil
     }
 
-    /// ⌘Z after a tidy: the tabs it moved go back where they were, its new groups go with them.
+    private func keepTidyUndo(_ undo: TidyTabs.Undo) {
+        tidiesToUndo = (tidiesToUndo + [undo]).suffix(TidyTabs.Undo.kept)
+    }
+
+    /// ⌘Z after a tidy: the tabs it moved go back where they were, its new groups go with them. The next ⌘Z takes back the
+    /// tidy before it (#3334). One with nothing left to put back is passed over, so no press does nothing.
     func undoTidy() -> Bool {
-        guard let u = lastTidy, let space = spaces[u.spaceID] else { return false }
-        lastTidy = nil
-        let today = space.todayContainerID
-        for id in u.moved where items[id] != nil && items[id]?.parentID != today {
-            moveItem(id, to: today, index: nil)
+        while let u = tidiesToUndo.popLast() {
+            guard let today = spaces[u.spaceID]?.todayContainerID else { continue }
+            let back = u.returning(to: today, item: { self.items[$0] })
+            guard !back.isEmpty else { continue }
+            for id in back { moveItem(id, to: today, index: nil) }
+            items[today]?.children = u.rows(items[today]?.children ?? [])
+            tidiedTabs[u.spaceID] = nil
+            touch()
+            return true
         }
-        if var t = items[today] {
-            let old = u.todayBefore.filter(t.children.contains)
-            t.children = t.children.filter { !old.contains($0) } + old
-            items[today] = t
-        }
-        tidiedTabs[u.spaceID] = nil
-        touch()
-        return true
+        return false
     }
 
     /// Arc's "Remove header": the tabs stay where they are, loose.
     func removeGroupHeader(_ id: UUID) {
         guard let g = items[id], g.isTabGroup, let p = g.parentID, let at = items[p]?.children.firstIndex(of: id) else { return }
-        lastTidy = nil
+        tidiesToUndo = []
         moveItems(g.children, to: p, index: at)
         touch()
     }
@@ -4722,7 +4726,7 @@ extension SidebarStore {
     @discardableResult
     func folderFromGroup(_ id: UUID) -> SidebarItem? {
         guard let g = items[id], g.isTabGroup, let sid = spaceID(ofItem: id), let space = spaces[sid] else { return nil }
-        lastTidy = nil
+        tidiesToUndo = []
         let f = createFolder(named: g.title ?? TabGroupEdits.containerName(cards: settings.cards(inToday: false)),
                              in: space.pinnedContainerID, index: 0)
         // The folder keeps the group's color (GroupColor), so on cards it looks as the group did.
@@ -5048,7 +5052,7 @@ extension SidebarStore {
         }
         deleteSpace(id)
         // ⌘Z now brings the space back, not the tidy or the new group before it (Arc's undo stack).
-        lastTidy = nil
+        tidiesToUndo = []
         lastMadeGroup = nil
         deletedSpaces.append(deleted)
         return true

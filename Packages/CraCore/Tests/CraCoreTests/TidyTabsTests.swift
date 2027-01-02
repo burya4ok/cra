@@ -517,6 +517,24 @@ struct TidyGroupNamingTests {
         #expect(againstPrepend.newGroups == [.init(name: prependClipped, tabs: [0, 1]), .init(name: "Docs", tabs: [2, 3])])
     }
 
+    /// ⌘Z after a tidy brings loose again only what is still under a header of that Today, in the order of before it.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3334"))
+    func undoLeavesATabWhereItWasPutSinceTheTidy() {
+        let sid = UUID(), today = SidebarItem.container(.today(spaceID: sid)), pinned = SidebarItem.container(.pinned(spaceID: sid))
+        let elsewhere = SidebarItem.container(.today(spaceID: UUID()))
+        let header = SidebarItem.tabGroup("Trip", parent: today.id), otherHeader = SidebarItem.tabGroup("Trip", parent: elsewhere.id)
+        func tab(in parent: SidebarItem) -> SidebarItem { .tab("https://example.org", parent: parent.id) }
+        let grouped = tab(in: header), pin = tab(in: pinned), loose = tab(in: today), away = tab(in: otherHeader), last = tab(in: header)
+        let all = Dictionary(uniqueKeysWithValues: [today, pinned, elsewhere, header, otherHeader, grouped, pin, loose, away, last]
+            .map { ($0.id, $0) })
+        let closed = UUID(), new = UUID()
+        let undo = TidyTabs.Undo(spaceID: sid, todayBefore: [grouped.id, pin.id, loose.id, closed, last.id],
+                                 moved: [last.id, pin.id, grouped.id, loose.id, away.id, closed])
+        #expect(undo.returning(to: today.id, item: { all[$0] }) == [last.id, grouped.id])
+        // What came since stays on top; what isn't in Today anymore doesn't come back.
+        #expect(undo.rows([new, loose.id, last.id, grouped.id]) == [new, grouped.id, loose.id, last.id])
+    }
+
     /// An unclipped name (including one whose trailing "…" or "..." was stripped) still loose-matches.
     @Test func anUnclippedNameStillLooseMatches() {
         let rustProgramming = TidyTabs.ExistingGroup(id: UUID(), name: "Rust Programming")

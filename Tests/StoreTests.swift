@@ -214,6 +214,7 @@ enum StoreTests {
             { tidyTabs() },
             { tidyExistingGroupIdentity() },
             { tidyConsideredSnapshots() },
+            { undoTakesBackEachTidy() },
             { tidySingletonGroups() },
             { tidyTabsGroupOpensAndClosesOnCards() },
             { tidyTabsIntoAClosedGroupKeepsTheOpenTabInSight() },
@@ -6918,6 +6919,59 @@ enum StoreTests {
         expect(store.undoTidy() && store.item(members[4])?.parentID == space.todayContainerID
                && store.item(groups[0].id)?.children == Array(grouped.prefix(2)), "undo moves back only the surviving joined member")
         expect(store.integrityProblems().isEmpty, "changed-member completion and undo preserve integrity")
+    }
+
+    /// ⌘Z takes back every tidy in a row, newest first, not only the last: after the second of two it reopened a tab closed
+    /// long before. A tab put somewhere else since stays there.
+    // promise: #3334
+    @MainActor
+    private static func undoTakesBackEachTidy() {
+        let store = AppComposition(clock: ManualScheduler()).store
+        let space = store.createSpace(title: "Tidy twice", emoji: "🧹")
+        let sid = space.id, today = space.todayContainerID
+        func rows() -> [UUID] { store.item(today)!.children }
+        func open(_ n: Int, _ name: String) { for i in 0..<n { store.createTab(url: "https://example.org/\(name)/\(i)", in: sid, select: false) } }
+        /// Every loose tab into one new group, as a run of the model would.
+        func tidy(_ name: String) {
+            let loose = store.looseTodayTabs(sid).map(\.id)
+            store.applyTidy(TidyTabs.plan([.init(name: name, tabs: Array(loose.indices))], tabCount: loose.count, existingGroups: []),
+                            tabIDs: loose, in: sid)
+        }
+        open(1, "closed")
+        let closed = rows()[0]
+        store.archiveTab(closed, reason: .manual)
+        open(3, "first")
+        let first = rows()
+        tidy("First")
+        open(2, "second")
+        let second = rows()
+        tidy("Second")
+        expect(store.tabGroups(in: sid).map(\.title) == ["First", "Second"] || store.tabGroups(in: sid).map(\.title) == ["Second", "First"],
+               "two tidies made two groups")
+        expect(store.undoTidy() && rows() == second && store.tabGroups(in: sid).map(\.title) == ["First"], "⌘Z takes the second tidy back")
+        expect(store.undoTidy() && store.tabGroups(in: sid).isEmpty && rows() == Array(second.prefix(2)) + first,
+               "the next ⌘Z takes the first one back, under the tabs opened since")
+        expect(!store.undoTidy() && store.item(closed) == nil, "then ⌘Z is the closed tab's again")
+
+        // A tab pinned out of its group stays pinned; the rest of the group comes loose.
+        tidy("Third")
+        let pinned = store.tabGroups(in: sid)[0].children[0]
+        store.moveItem(pinned, to: space.pinnedContainerID, index: nil)
+        expect(store.undoTidy() && store.isPinned(pinned) && store.tabGroups(in: sid).isEmpty && !rows().contains(pinned),
+               "a tab pinned since the tidy stays pinned")
+        // A tidy with no tab left in its group is passed over for the one before it.
+        tidy("Fourth")
+        let fourth = store.tabGroups(in: sid)[0].id
+        open(1, "fifth")
+        let fifth = rows()[0]
+        tidy("Fifth")
+        store.moveItem(fifth, to: space.pinnedContainerID, index: nil)
+        expect(store.undoTidy() && store.item(fourth) == nil && store.isPinned(fifth), "a press of ⌘Z always takes something back")
+        // A close in between keeps its turn: the tidies before it are no longer ⌘Z's.
+        tidy("Sixth")
+        store.archiveTab(store.tabGroups(in: sid)[0].children[0], reason: .manual)
+        expect(!store.undoTidy(), "a tab closed since the tidies comes back first")
+        expect(store.integrityProblems().isEmpty, "the sidebar stays sound")
     }
 
     /// Only successfully considered request IDs are consumed, including when requests fit a prefix.
