@@ -832,6 +832,7 @@ if ! takes_keyboard "$FILE"; then
     && app_env+=(DYLD_INSERT_LIBRARIES="$OUT/stays.dylib") || problem "stays.dylib did not build (stays-build.log)"
 fi
 CRA_DATA_DIR="$APP_DATA" CRA_COMMAND_FILE="$CMD" CRA_HITCH_LOG="$HITCH" CRA_MOTION_LOG="$MOTIONS" CRA_TEST_BACKGROUND=1 CRA_WEBKIT_HOSTS=localhost \
+  CRA_WIDEVINE_ASK_HOSTS=127.0.0.1 \
   CRA_ARC_DIR="$FIXTURES/Arc" CRA_FLAGS="${CRA_FLAGS:-}" \
   "${app_env[@]}" "$EXE" ${app_args[@]+"${app_args[@]}"} >"$OUT/stdout.log" 2>&1 &
 PID=$!
