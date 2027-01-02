@@ -1,0 +1,2 @@
+#3337  Tests/Scenarios/tidy-tabs-remove-all-headers.scenario  a67609d9c979
+#3337  Tests/StoreTests.swift::removeAllHeadersLeavesTheTabsInPlace  9b77e08f4de7

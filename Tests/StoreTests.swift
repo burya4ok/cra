@@ -216,6 +216,7 @@ enum StoreTests {
             { tidyConsideredSnapshots() },
             { undoTakesBackEachTidy() },
             { restoresPickedArchivedTabsTogether() },
+            { removeAllHeadersLeavesTheTabsInPlace() },
             { tidySingletonGroups() },
             { tidyTabsGroupOpensAndClosesOnCards() },
             { tidyTabsIntoAClosedGroupKeepsTheOpenTabInSight() },
@@ -7025,6 +7026,40 @@ enum StoreTests {
         expect(!store.undoRestoredPicks(peek: .init(url: "https://example.org/peek", tabID: nil, closedAt: clock.now)), "a Peek closed since is ⌘Z's")
         expect(store.undoRestoredPicks() && archived().first == ids[2], "without it the tab goes back")
         expect(store.integrityProblems().isEmpty, "the sidebar stays sound")
+    }
+
+    /// "Remove all headers" on a Tidy Tabs header: every header of its space goes, the open tabs stay in their order, a
+    /// closed tab stays closed, and other spaces keep theirs.
+    // promise: #3337
+    @MainActor
+    private static func removeAllHeadersLeavesTheTabsInPlace() {
+        let store = AppComposition(clock: ManualScheduler()).store
+        func tidied(_ title: String) -> (sid: UUID, today: UUID, headers: [UUID]) {
+            let space = store.createSpace(title: title, emoji: "🧹")
+            for i in 0..<7 { store.createTab(url: "https://example.org/\(title)/\(i)", in: space.id, select: false) }
+            let loose = store.looseTodayTabs(space.id).map(\.id)
+            store.applyTidy(TidyTabs.plan([.init(name: "A", tabs: [1, 3]), .init(name: "B", tabs: [0, 4, 5])], tabCount: loose.count,
+                                          existingGroups: []), tabIDs: loose, in: space.id)
+            return (space.id, space.todayContainerID, store.tabGroups(in: space.id).map(\.id))
+        }
+        let other = tidied("Other"), it = tidied("Tidied")
+        func rows() -> [UUID] { store.item(it.today)!.children }
+        let closed = store.item(it.headers[0])!.children[1]
+        store.archiveTab(closed, reason: .manual)
+        let order = store.tabs(under: it.today).map(\.id)
+        expect(it.headers.count == 2 && order.count == 6 && !store.canTidy(it.sid), "two groups and a closed tab to start from")
+        expect(store.headersToRemove(with: it.headers[0]) == it.headers && store.headersToRemove(with: rows()[0]).isEmpty,
+               "a header offers it, a tab doesn't")
+        store.removeAllGroupHeaders(with: it.headers[1])
+        expect(rows() == order && store.tabGroups(in: it.sid).isEmpty && it.headers.allSatisfy { store.item($0) == nil },
+               "every header goes and the tabs stay in their order")
+        expect(store.item(closed) == nil && !store.undoTidy(), "the closed tab stays closed, and ⌘Z has no tidy to take back")
+        expect(store.canTidy(it.sid), "Tidy is offered again")
+        expect(store.tabGroups(in: other.sid).map(\.id) == other.headers, "another space keeps its groups")
+        store.removeGroupHeader(other.headers[0])
+        expect(store.headersToRemove(with: other.headers[1]).isEmpty, "the only header has Remove header alone")
+        store.removeAllGroupHeaders(with: other.headers[1])
+        expect(store.tabGroups(in: other.sid).count == 1 && store.integrityProblems().isEmpty, "and the sidebar stays sound")
     }
 
     /// Only successfully considered request IDs are consumed, including when requests fit a prefix.

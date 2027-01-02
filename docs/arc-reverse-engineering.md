@@ -5272,7 +5272,8 @@ Apple Intelligence is on, so it's free and nothing leaves the Mac).
   TidyTabsService (FoundationModels guided generation, macOS 26, hidden without Apple Intelligence),
   SidebarStore tab groups (a folder with `tabGroup: true`, so an older Cra reads the file), DividerRowView's
   TidyButton + SquiggleLayer + BroomGlyph (Cra's own drawing of the broom), GroupHeaderRowView. ⌘Z undoes the
-  last tidy, and each one before it with another press (#3334), until a tab closes or a header is used. Measured on Cra: amplitude 2.97 pt, +0.52 rad a frame,
+  last tidy, and each one before it with another press (#3334), until a tab closes or a header is used.
+  "Remove all headers" in a header's menu, where a space has two or more, is Cra's own (#3337). Measured on Cra: amplitude 2.97 pt, +0.52 rad a frame,
   ramps 0.38 s.
 - Cra (Discord, EPIC Cy, 1 Dec 2026): a link from a tab in a group (⌘-click, middle click, target=_blank) opens in
   that group where new tabs go, its top, while "Open background tabs below the current tab" is off; it went to the top

@@ -15,12 +15,12 @@ seed sidebar.json {"version":1,"spaceOrder":["A0000000-0000-0000-0000-0000000000
 wait 3
 cra://debug?windowSize=1280x800
 
-# Cards off: Arc's menus, as before. Folders from the top: Project (pinned), Trip and Group 1 (Today); Tidy Tabs
-# headers: Reading, then Videos.
+# Cards off: Arc's menus, with "Remove all headers" where there are two (#3337). Folders from the top: Project (pinned),
+# Trip and Group 1 (Today); Tidy Tabs headers: Reading, then Videos.
 cra://debug?folderMenu=2&label=off
 expect-log folder menu off: Change Icon…\|Rename…\|New Folder Inside\|Turn “Trip” into Space\|Icon Color ▸\|──\|Share Folder…[^|]*\|Duplicate\|Move to ▸\|──\|Delete Folder \(archives tabs\)$
 cra://debug?groupMenu=1&label=off
-expect-log group menu off: Remove header$
+expect-log group menu off: Remove header\|Remove all headers$
 
 cra://debug?folderCardsOn=1
 wait 1

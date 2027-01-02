@@ -4764,6 +4764,28 @@ extension SidebarStore {
         touch()
     }
 
+    /// The headers "Remove all headers" on header `id` takes: every one in its space, none when it's the only one, which
+    /// "Remove header" takes.
+    func headersToRemove(with id: UUID) -> [UUID] {
+        guard let sid = spaceID(ofItem: id) else { return [] }
+        let all = tabGroups(in: sid).map(\.id)
+        return all.count > 1 && all.contains(id) ? all : []
+    }
+
+    /// Cra's "Remove all headers" (#3337): each group's tabs stay where they are, loose, as "Remove header" leaves them.
+    /// What was closed stays closed, and Tidy is offered again.
+    func removeAllGroupHeaders(with id: UUID) {
+        let headers = headersToRemove(with: id)
+        guard !headers.isEmpty, let sid = spaceID(ofItem: id), let today = spaces[sid]?.todayContainerID else { return }
+        tidiesToUndo = []
+        for header in headers {
+            guard let tabs = items[header]?.children, let at = items[today]?.children.firstIndex(of: header) else { continue }
+            moveItems(tabs, to: today, index: at)
+        }
+        tidiedTabs[sid] = nil
+        touch()
+    }
+
     /// Arc's "Create Folder" on a group header: an open folder of that name leads the space's
     /// pinned tabs, holding the group's tabs (pinned now); the group goes.
     @discardableResult
