@@ -210,6 +210,7 @@
 "Stay On Top" = "常に手前に表示";
 "Open Little Window or Peek in…" = "Little WindowまたはPeekをスペースで開く…";
 "Show Little Window “Open In” Menu" = "Little Windowの“開く場所”メニューを表示";
+"Show Little Windows" = "Little Windowをすべて表示";
 "Close Little Windows" = "Little Windowをすべて閉じる";
 "Settings…" = "設定…";
 "Quick Actions…" = "クイックアクション…";
@@ -3864,6 +3865,7 @@
 "Share sheet’s Apps list" = "アプリ";
 "Show share menu" = "共有メニューを表示";
 "Saved" = "保存しました";
+"Choose a Destination" = "保存先を選択";
 
 /* iPhone: the share menu's pictures, in Apple's words */
 "Add to Reading List" = "リーディングリストに追加";
