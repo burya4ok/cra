@@ -139,6 +139,19 @@ class BaselineTests(unittest.TestCase):
         for what, often in slower.report.OFTEN.items():
             self.assertTrue(any(row.startswith(f"500 tabs: {slower.report.DOES[what]}, ") for row in known), what)
 
+    def test_a_saved_release_has_every_row_of_the_baseline(self):
+        """Beside a file that lacks one, a build slower in just that row would pass."""
+        base = json.loads((ROOT / "Tests/Speed/m2-max.json").read_text())
+        for path in sorted((ROOT / "Tests/Speed").glob("m2-max-*.json")):
+            release = json.loads(path.read_text())
+            self.assertEqual(path.stem.removeprefix("m2-max-"), release["version"].split()[0])
+            self.assertEqual(set(release["rows"]), set(base["rows"]), path.name)
+            self.assertEqual(release["mac"]["chip"], base["mac"]["chip"], path.name)
+            self.assertGreaterEqual(release["runs"], 3, path.name)
+            for row, values in release["rows"].items():
+                # The app's size is read off it once; the rest is measured in every run.
+                self.assertEqual(len(values), 1 if row == "app size (MB)" else release["runs"], f"{path.name}: {row}")
+
 
 class BigSidebarTests(unittest.TestCase):
     def test_five_hundred_tabs_each_in_one_place(self):
