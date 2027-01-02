@@ -229,6 +229,15 @@ import Testing
         #expect(NowPlayingIsland.timeLabel(.nan) == "0:00")
     }
 
+    /// Some live players give a huge finite length, as Number.MAX_VALUE, in place of Infinity. The time left didn't
+    /// fit an Int, and opening the card quit Cra.
+    @Test(.bug(id: "crash-now-playing-huge-length")) func aHugeLengthIsLive() throws {
+        let media = try #require(NowPlayingMedia.parse(#"{"position":1798900000,"duration":1.7976931348623157e308}"#))
+        #expect(media.duration == .infinity)
+        #expect(try #require(NowPlayingMedia.parse(#"{"position":12,"duration":86400}"#)).duration == 86400)
+        #expect(NowPlayingIsland.timeLabel(.greatestFiniteMagnitude) == "596523:14:07")
+    }
+
     /// A playlist's own previous/next win; without them a seekable track gets 15-second skips; with neither
     /// the track buttons stay, dimmed.
     @Test func transportButtons() {

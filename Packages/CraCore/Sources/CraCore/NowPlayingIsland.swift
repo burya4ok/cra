@@ -178,7 +178,9 @@ public struct NowPlayingMedia: Equatable, Sendable {
             guard let src = a["src"] as? String, !src.isEmpty, src.count <= 4096 else { return nil }
             return Artwork(src: src, sizes: a["sizes"] as? String ?? "")
         }
-        let duration: Double? = (o["duration"] as? Double).flatMap { $0 < 0 ? .infinity : $0 > 0 ? $0 : nil }
+        // Some live players give a huge finite length in place of Infinity: nothing that ends runs for over a year.
+        let longest: Double = 366 * 86_400
+        let duration: Double? = (o["duration"] as? Double).flatMap { $0 < 0 || $0 > longest ? .infinity : $0 > 0 ? $0 : nil }
         let position = (o["position"] as? Double).map { max(0, $0) }
         let rate = (o["rate"] as? Double).flatMap { $0.isFinite ? $0 : nil } ?? 1
         return NowPlayingMedia(title: text("title"), artist: text("artist"), album: text("album"), artwork: art,
@@ -426,7 +428,8 @@ public enum NowPlayingIsland {
 
     /// "0:07", "12:34", "1:02:03".
     public static func timeLabel(_ seconds: Double) -> String {
-        let s = Int(max(0, seconds.isFinite ? seconds : 0).rounded(.down))
+        // Capped: Int(_:) traps on a finite Double past Int.max.
+        let s = Int(min(max(0, seconds.isFinite ? seconds : 0), Double(Int32.max)).rounded(.down))
         let h = s / 3600, m = (s % 3600) / 60, r = s % 60
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, r) : String(format: "%d:%02d", m, r)
     }
