@@ -215,6 +215,7 @@ enum StoreTests {
             { tidyExistingGroupIdentity() },
             { tidyConsideredSnapshots() },
             { undoTakesBackEachTidy() },
+            { restoresPickedArchivedTabsTogether() },
             { tidySingletonGroups() },
             { tidyTabsGroupOpensAndClosesOnCards() },
             { tidyTabsIntoAClosedGroupKeepsTheOpenTabInSight() },
@@ -6971,6 +6972,58 @@ enum StoreTests {
         tidy("Sixth")
         store.archiveTab(store.tabGroups(in: sid)[0].children[0], reason: .manual)
         expect(!store.undoTidy(), "a tab closed since the tidies comes back first")
+        expect(store.integrityProblems().isEmpty, "the sidebar stays sound")
+    }
+
+    /// Library ▸ Archived Tabs' Restore on several picked rows: they stand in Today as they were listed, a folder's tab is
+    /// back in its folder, and one ⌘Z sends them back to their places in the archive, but not one opened or moved since.
+    @MainActor
+    private static func restoresPickedArchivedTabsTogether() {
+        let clock = ManualScheduler()
+        let store = AppComposition(clock: clock).store
+        let space = store.createSpace(title: "Picks", emoji: "📥"), work = store.createSpace(title: "Work", emoji: "💼")
+        let sid = space.id, today = space.todayContainerID
+        store.focusSpace(sid)
+        let stays = store.createTab(url: "https://example.org/picks/stays", in: sid, select: true).id
+        let ids = (0..<5).map { store.createTab(url: "https://example.org/picks/\($0)", in: sid, select: false).id }
+        let folder = store.createFolder(named: "Kept", in: space.pinnedContainerID)
+        store.moveItem(ids[4], to: folder.id, index: nil)
+        for id in ids {
+            clock.advance(by: 1)
+            store.archiveTab(id, reason: .manual)
+        }
+        func archived() -> [UUID] { store.archive.map(\.id).filter(ids.contains) }
+        func rows() -> [UUID] { store.item(today)!.children }
+        let before = archived()
+        expect(before == ids.reversed(), "the archive lists them newest first")
+        // Picked in the list's order: 4 (its folder's), 3 and 1; 2 and 0 stay archived.
+        func restore(_ picks: [UUID], into route: UUID? = nil) -> [UUID] { store.restoreArchived(picks: picks.map { (id: $0, space: route) }) }
+        expect(restore([ids[4], ids[3], ids[1]]) == [ids[4], ids[3], ids[1]], "Restore says which came back, in the list's order")
+        expect(rows() == [ids[3], ids[1], stays], "they stand at the top of Today as they were listed")
+        expect(store.item(folder.id)?.children == [ids[4]], "the folder's tab is back in it")
+        expect(archived() == [ids[2], ids[0]] && store.selectedTabID == stays, "the others stay archived, and the open tab stays open")
+        expect(store.undoRestoredPicks() && archived() == before && rows() == [stays] && store.item(folder.id)?.children == [],
+               "one ⌘Z sends all three back to their places in the archive")
+        expect(!store.undoRestoredPicks(), "once")
+
+        // Opened, loaded or moved since: the user's again.
+        _ = restore([ids[3], ids[2], ids[1], ids[0]])
+        clock.advance(by: 1)
+        store.selectTab(ids[3])
+        store.moveItem(ids[1], to: space.pinnedContainerID, index: nil)
+        expect(store.undoRestoredPicks(isLoaded: { $0 == ids[2] }) && archived() == [ids[4], ids[0]],
+               "⌘Z sends back only the tab nobody touched")
+        expect(rows().contains(ids[3]) && rows().contains(ids[2]) && store.isPinned(ids[1]), "the opened, the loaded and the moved tab stay")
+
+        // A tab closed since comes back first, and so does a Peek.
+        _ = restore([ids[4], ids[0]])
+        store.archiveTab(ids[2], reason: .manual)
+        expect(!store.undoRestoredPicks(), "a tab closed since the restore is ⌘Z's")
+        _ = restore([ids[2]], into: work.id)
+        expect(store.item(ids[2])?.parentID == work.todayContainerID, "Air Traffic Control's space takes the tab")
+        clock.advance(by: 1)
+        expect(!store.undoRestoredPicks(peek: .init(url: "https://example.org/peek", tabID: nil, closedAt: clock.now)), "a Peek closed since is ⌘Z's")
+        expect(store.undoRestoredPicks() && archived().first == ids[2], "without it the tab goes back")
         expect(store.integrityProblems().isEmpty, "the sidebar stays sound")
     }
 

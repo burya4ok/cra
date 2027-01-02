@@ -1088,7 +1088,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             // Air Traffic Control names the place first, as in Arc (#2320).
             let route = self.app.routeArchived(id)
             guard !route.opened, let tab = self.store.restoreArchived(id, select: false, into: route.space) else { return }
-            self.toastRestoredTab(tab.id)
+            self.toastRestoredTabs([tab.id])
+        }
+        // The same on several picked rows (ArchivePicks): one toast, and one ⌘Z sends them back.
+        sidebarActions.restoreArchivedPicks = { [weak self] ids in
+            guard let self else { return }
+            let routes = ids.map { ($0, self.app.routeArchived($0)) }
+            let back = self.store.restoreArchived(picks: routes.filter { !$0.1.opened }.map { (id: $0.0, space: $0.1.space) })
+            if !back.isEmpty { self.toastRestoredTabs(back) }
         }
         sidebarActions.resetPinnedTab = { [weak self] id in self?.resetPinnedTab(id) }
         sidebarActions.dropPeeks = { [weak self] id in self?.dropPeeks(from: id) }

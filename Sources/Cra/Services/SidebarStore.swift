@@ -264,13 +264,13 @@ final class SidebarStore {
     /// Whether an extension still holds a sidebar group (EngineTabGroups), which then goes with its last tab.
     @ObservationIgnored var isExtensionsGroup: (UUID) -> Bool = { _ in false }
 
-    /// The picks of each ⌘W on tabs picked in the sidebar, newest first (ReopenClosedPicks.Records), for one ⇧⌘T or ⌘Z to
-    /// bring all of them back. In memory only, as closedGroups.
+    /// The picks of each ⌘W on tabs picked in the sidebar, newest first, for one ⇧⌘T or ⌘Z to bring back. In memory only.
     @ObservationIgnored private var closedPicks = ReopenClosedPicks.Records()
 
-    /// The tabs the last restoreArchived brought back from one ⌘W on picks, for the window to pick them again
-    /// (takeReopenedPicks).
+    /// The tabs restoreArchived last brought back from one ⌘W on picks, for the window to pick again (takeReopenedPicks).
     @ObservationIgnored private var reopenedPicks: Set<UUID> = []
+    /// What the Library's last Restore on several picked rows brought back, for one ⌘Z (undoRestoredPicks). In memory only.
+    @ObservationIgnored private var restoredPicks: RestoredPicks?
 
     // MARK: Closed pinned tabs (⌘W "Close and Keep Pinned")
 
@@ -3335,6 +3335,7 @@ extension SidebarStore {
         moveItems(tabs, to: group.id, index: nil)
         for f in folderChain(of: group.id) where !isExpanded(f) { setExpanded(f, true) }
         lastMadeGroup = TabGroupEdits.made(group.id, before: before, item: { self.items[$0] }).map { ($0, clock.now, collapsed) }
+        restoredPicks = nil
         return group.id
     }
 
@@ -4055,6 +4056,7 @@ extension SidebarStore {
         // ⌘Z now brings this tab back, not the tidy or the new group before it (Arc's undo stack).
         tidiesToUndo = []
         lastMadeGroup = nil
+        restoredPicks = nil
         let sid = spaceID(ofItem: id)
         // Each window and space that has it open, every space sharing it for a favorite.
         let shownIn = spaceIDs(ofItem: id)
@@ -4209,6 +4211,44 @@ extension SidebarStore {
         return putBackClosed(entry, in: sid, select: select, inPlace: inPlace)
     }
 
+    /// The Library's Restore on several picked rows (ArchivePicks): each goes back as one restored alone does, unselected,
+    /// into `space` when Air Traffic Control names one, in the list's order and with one save. One ⌘Z sends them back to the
+    /// archive (undoRestoredPicks). The tabs that came back, in the list's order.
+    @discardableResult
+    func restoreArchived(picks: [(id: UUID, space: UUID?)]) -> [UUID] {
+        waitForSecondaryLoad()
+        let routes = Dictionary(picks.map { ($0.id, $0.space) }, uniquingKeysWith: { a, _ in a })
+        var entries: [ArchivedItem] = [], above: [UUID: UUID] = [:], next: UUID?
+        for e in archive.reversed() {
+            if routes[e.id] != nil { entries.insert(e, at: 0); above[e.id] = next } else { next = e.id }
+        }
+        asOneChange { for id in RestoredPicks.order(entries) { restoreArchived(id, select: false, into: routes[id] ?? nil) } }
+        let back = entries.filter { items[$0.id] != nil }
+        restoredPicks = back.isEmpty ? nil : RestoredPicks(tabs: back.map {
+            .init(entry: $0, above: above[$0.id], parent: items[$0.id]?.parentID, stamp: items[$0.id]?.tab?.timeLastActiveAt)
+        }, at: clock.now)
+        return back.map(\.id)
+    }
+
+    /// ⌘Z after the Library's Restore on several rows: the tabs still as it left them go back to their places in the archive
+    /// (RestoredPicks.returning). `isLoaded` says whether a tab's page is open. False when there is nothing to send back,
+    /// or a Peek closed since comes back first.
+    func undoRestoredPicks(peek: ReopenClosedTab.ClosedPeek? = nil, isLoaded: (UUID) -> Bool = { _ in false }) -> Bool {
+        guard let last = restoredPicks, (peek?.closedAt).map({ $0.isAtOrBefore(last.at) }) ?? true else { return false }
+        restoredPicks = nil
+        let selected = Set(prefs.windows.flatMap { $0.selectedTabPerSpace.values })
+        let back = last.returning(item: { self.items[$0] }, isOpen: { selected.contains($0) || isLoaded($0) })
+        guard !back.isEmpty else { return false }
+        for id in back.map(\.entry.id) {
+            if let live = liveFolder(containing: id) { hideLiveItem(id, in: live.id) }
+            detach(id)
+            items[id] = nil
+        }
+        archive = RestoredPicks.putBack(back, into: archive)
+        touch()
+        return true
+    }
+
     /// Puts a closed tab back in space `sid`: restoreArchived's for the Archive, reopenLastClosed's for an incognito
     /// window (#1369). `window` is the one it is selected in, the active one when nil.
     @discardableResult
@@ -4322,6 +4362,7 @@ extension SidebarStore {
     ) {
         tidiesToUndo = []
         lastMadeGroup = nil
+        restoredPicks = nil
         closedPinnedTabs.removeAll { $0.id == id }
         closedPinnedTabs.insert(
             ReopenClosedTab.ClosedPinnedTab(id: id, url: url, title: title, paneStates: paneStates, closedAt: date ?? clock.now),
@@ -4384,6 +4425,7 @@ extension SidebarStore {
         }
         if profileList(ofItem: id) != nil { removeFromFavorites(id) } else { archiveTabs(tabs, reason: .manual) }
         lastMadeGroup = nil
+        restoredPicks = nil
         lastRemovedFavorite = RemovedFavorite(id: id, items: subtree, container: container, index: index,
                                               removedAt: clock.now, selected: selected)
     }
@@ -4695,6 +4737,7 @@ extension SidebarStore {
 
     private func keepTidyUndo(_ undo: TidyTabs.Undo) {
         tidiesToUndo = (tidiesToUndo + [undo]).suffix(TidyTabs.Undo.kept)
+        restoredPicks = nil
     }
 
     /// ⌘Z after a tidy: the tabs it moved go back where they were, its new groups go with them. The next ⌘Z takes back the
@@ -5054,6 +5097,7 @@ extension SidebarStore {
         // ⌘Z now brings the space back, not the tidy or the new group before it (Arc's undo stack).
         tidiesToUndo = []
         lastMadeGroup = nil
+        restoredPicks = nil
         deletedSpaces.append(deleted)
         return true
     }

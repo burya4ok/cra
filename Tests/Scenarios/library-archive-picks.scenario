@@ -1,0 +1,78 @@
+# Library ▸ Archived Tabs: ⌘- and ⇧-click pick rows, and Restore, Copy Links and Remove from Archive take every picked one
+# (Zia on Discord, 2 Jan 2027: "I think Peek conflicts with that even with the feature enabled/disabled"). Before, any click
+# on a row opened its page in a Peek, with ⌘ or ⇧ held too. One toast says where the tabs went, one ⌘Z sends them back, Esc
+# lets the picks go before it leaves the Library, and a plain click still previews. ArchivePicks and RestoredPicks (CraCore)
+# decide; StoreTests.restoresPickedArchivedTabsTogether has the order and what ⌘Z leaves alone.
+budget rss=1200 stalls50=40
+pace 0.5
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
+seed sidebar.json {"version":1,"spaceOrder":["A0000000-0000-0000-0000-000000000001"],"spaces":[{"id":"A0000000-0000-0000-0000-000000000001","title":"Home","emoji":"🏠","theme":{"colors":["#8389FF","#8389FF"],"intensity":0.5,"noise":0,"appearance":"light","accent":"#8389FF","solid":true,"key":["#8389FF"]},"favoritesContainerID":"C0000000-0000-0000-0000-000000000011","pinnedContainerID":"C0000000-0000-0000-0000-000000000012","todayContainerID":"C0000000-0000-0000-0000-000000000013","createdAt":"2026-11-06T08:00:00Z"}],"items":[{"id":"C0000000-0000-0000-0000-000000000011","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"favorites":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000012","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"pinned":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000013","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"today":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}}]}
+seed archive.json [{"archivedAt":"2025-11-20T12:09:00Z","reason":"manual","wasPinned":false,"sourceSpaceID":"A0000000-0000-0000-0000-000000000001","item":{"id":"E0000000-0000-0000-0000-000000000001","children":[],"isUnread":false,"createdAt":"2025-11-19T12:00:00Z","data":{"tab":{"_0":{"url":"https://example.test/one","savedURL":"https://example.test/one","savedTitle":"Archived one"}}}}},{"archivedAt":"2025-11-20T12:08:00Z","reason":"manual","wasPinned":false,"sourceSpaceID":"A0000000-0000-0000-0000-000000000001","item":{"id":"E0000000-0000-0000-0000-000000000002","children":[],"isUnread":false,"createdAt":"2025-11-19T12:00:00Z","data":{"tab":{"_0":{"url":"https://example.test/two","savedURL":"https://example.test/two","savedTitle":"Archived two"}}}}},{"archivedAt":"2025-11-20T12:07:00Z","reason":"manual","wasPinned":false,"sourceSpaceID":"A0000000-0000-0000-0000-000000000001","item":{"id":"E0000000-0000-0000-0000-000000000003","children":[],"isUnread":false,"createdAt":"2025-11-19T12:00:00Z","data":{"tab":{"_0":{"url":"https://example.test/three","savedURL":"https://example.test/three","savedTitle":"Archived three"}}}}},{"archivedAt":"2025-11-20T12:06:00Z","reason":"manual","wasPinned":false,"sourceSpaceID":"A0000000-0000-0000-0000-000000000001","item":{"id":"E0000000-0000-0000-0000-000000000004","children":[],"isUnread":false,"createdAt":"2025-11-19T12:00:00Z","data":{"tab":{"_0":{"url":"https://example.test/four","savedURL":"https://example.test/four","savedTitle":"Archived four"}}}}},{"archivedAt":"2025-11-20T12:05:00Z","reason":"manual","wasPinned":false,"sourceSpaceID":"A0000000-0000-0000-0000-000000000001","item":{"id":"E0000000-0000-0000-0000-000000000005","children":[],"isUnread":false,"createdAt":"2025-11-19T12:00:00Z","data":{"tab":{"_0":{"url":"https://example.test/five","savedURL":"https://example.test/five","savedTitle":"Archived five"}}}}}]
+
+cra://debug?windowSize=1100x580
+cra://open?url=${PAGE}?n=front
+expect-log n=front HTTP
+cra://action/showArchive
+until-log cra://debug?libraryShown=open library shown open: archive$
+until-log cra://debug?libraryPicks=none library picks none: none drawn=0$
+
+# The rows are 56 pt, the first one's middle at 114: ⌘ on the second, ⇧ on the fourth. No Peek.
+cra://debug?clickAt=200,170&mods=1048576
+until-log cra://debug?libraryPicks=command library picks command: https://example\.test/two drawn=1$
+cra://debug?clickAt=200,282&mods=131072
+until-log cra://debug?libraryPicks=shift library picks shift: https://example\.test/two \| https://example\.test/three \| https://example\.test/four drawn=3$
+cra://debug?peekHistory=picked
+expect-log peek history picked: none$
+cra://debug?libraryRowMenu=test/three
+expect-log library row menu test/three: Restore 3 Tabs \| Copy Links \| - \| Remove 3 Tabs from Archive$
+cra://debug?libraryRowMenu=test/five
+expect-log library row menu test/five: Restore \| Copy Link \| - \| Remove from Archive$
+snapshot LibraryListView library-archive-picks
+
+# Esc lets the picks go and the Library stays; a plain click previews, as before, and picks nothing.
+cra://debug?key=%1B,53,0
+until-log cra://debug?libraryPicks=escape library picks escape: none drawn=0$
+cra://debug?libraryShown=escape
+expect-log library shown escape: archive$
+
+# Restore on a picked row's arrow: all three, one toast, the Library and the open tab as they were.
+cra://debug?clickAt=200,282&mods=1048576
+cra://debug?clickAt=200,170&mods=131072
+until-log cra://debug?libraryPicks=up library picks up: https://example\.test/two \| https://example\.test/three \| https://example\.test/four drawn=3$
+cra://debug?libraryRestore=test/three
+until-log cra://debug?libraryArchive=restored library archive restored: https://example\.test/one \| https://example\.test/five$
+cra://debug?toastShown=restored
+expect-log toast shown restored: yes '3 tabs restored to Home\. Click to view\.'$
+cra://debug?libraryPicks=restored
+expect-log library picks restored: none drawn=0$
+cra://debug?selectedTab=restored
+expect-log selected tab restored: \S+n=front$
+cra://debug?libraryShown=restored
+expect-log library shown restored: archive$
+
+# One ⌘Z sends all three back to their places.
+cra://debug?key=z,6,1048576
+until-log cra://debug?libraryArchive=undone library archive undone: https://example\.test/one \| https://example\.test/two \| https://example\.test/three \| https://example\.test/four \| https://example\.test/five$
+
+# A Filter that leaves the picked rows out of sight lets them go, so nothing acts on them unseen.
+cra://debug?clickAt=200,114&mods=1048576
+until-log cra://debug?libraryPicks=one library picks one: https://example\.test/one drawn=1$
+cra://debug?libraryFilter=auto
+expect-log library filter auto: closed=auto places= rows=0$
+until-log cra://debug?libraryPicks=filtered library picks filtered: none drawn=0$
+cra://debug?libraryFilter=auto
+expect-log library filter auto: closed= places= rows=5$
+
+# Remove from Archive, the menu's last, takes every picked row.
+cra://debug?clickAt=200,114&mods=1048576
+cra://debug?clickAt=200,170&mods=1048576
+until-log cra://debug?libraryPicks=two library picks two: https://example\.test/one \| https://example\.test/two drawn=2$
+cra://debug?libraryRowMenu=test/one&pick=3
+until-log cra://debug?libraryArchive=removed library archive removed: https://example\.test/three \| https://example\.test/four \| https://example\.test/five$
+
+cra://debug?clickAt=200,114
+until-log cra://debug?peekHistory=plain peek history plain: back=0 forward=0 url=https://example\.test/three$
+cra://debug?libraryPicks=plain
+expect-log library picks plain: none drawn=0$
+cra://debug?checkStore=1
+reject-log fault:

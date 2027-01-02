@@ -192,6 +192,8 @@ final class SidebarView: NSView {
     }
     /// cra://debug?mediaFiles=, libraryCopy=, mediaPreview=: the open Library.
     var debugLibrary: LibraryView? { libraryHost }
+    /// Lets go of the rows picked on Library ▸ Archived Tabs; false with none.
+    func endLibraryPicks() -> Bool { libraryHost?.endPicks() ?? false }
     /// cra://debug?libraryRestore=<text>: see LibraryListView.debugRestore.
     func debugLibraryRestore(_ text: String) -> String { libraryHost?.debugRestore(text) ?? "no library" }
     /// cra://debug?libraryFilter=<chip>: see LibraryListView.debugFilterChip.

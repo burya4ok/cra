@@ -89,6 +89,7 @@ final class CraWindow: NSWindow, FloatingLightsWindow, InWindowPanelHosting {
     /// Esc that nothing in the window used: the window's full screen (#1398), then the Library.
     private func escapeUsed(_ event: NSEvent?) -> Bool {
         guard let main = windowController as? MainWindowController else { return false }
+        if main.escapeEndsLibraryPicks(event) { return true }
         if main.escapeLeavesWindowFullscreen(event, origin: .window, from: "nothing in the window used it") { return true }
         return main.escapeLeavesLibrary(event, from: "nothing in the window used it")
     }

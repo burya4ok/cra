@@ -42,6 +42,16 @@ extension MainWindowController {
     /// The Library is in, or on its way in: what its back arrow and Esc leave.
     private var libraryInOrComing: Bool { librarySettleSpring.map { $0.target >= 1 } ?? (sidebarUI.libraryPage != nil) }
 
+    /// Esc with rows picked on Library ▸ Archived Tabs (ArchivePicks) lets them go; the next one leaves the Library.
+    func escapeEndsLibraryPicks(_ event: NSEvent?) -> Bool {
+        guard let event, event.type == .keyDown,
+              LibraryEscape.leaves(keyCode: event.keyCode, modifiers: event.modifierFlags.rawValue, isRepeat: event.isARepeat,
+                                   libraryShown: libraryInOrComing, editingText: ownFieldHasKeys),
+              (shell.sidebarHost as? SidebarView)?.endLibraryPicks() == true else { return false }
+        CraLog.note("library escape: lets the picks go")
+        return true
+    }
+
     /// Arc's Esc leaves the Library on every page, as its back arrow does (LibraryEscape): an Esc that reached this
     /// window with nothing in it using it (CraWindow.cancelOperation). The Library's own views hear it first
     /// (LibraryView.cancelOperation, its search field); with the page holding the keys, the page keeps Esc and the

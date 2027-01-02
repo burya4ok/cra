@@ -6,5 +6,13 @@
   {"name": "edge 1", "in": {"spaceTitle":"0"}, "out": "Tab restored to 0. Click to view."},
   {"name": "edge 2", "in": {"spaceTitle":"Tab restored to Work. Click to view."}, "out": "Tab restored to Tab restored to Work. Click to view.. Click to view."},
   {"name": "edge 3", "in": {"spaceTitle":"👩‍👩‍👧🇩🇰"}, "out": "Tab restored to 👩‍👩‍👧🇩🇰. Click to view."}
+]},
+{"id": "TabRestoredToast.text(spaceTitles:)", "takes": [["spaceTitles", "[String]"]], "gives": "String", "cases": [
+  {"name": "edge 1", "in": {"spaceTitles":["Tab restored to Space. Click to view.","2 tabs restored to Space. Click to view."]}, "out": "2 tabs restored. Click to view."},
+  {"name": "edge 2", "in": {"spaceTitles":[]}, "out": "Tab restored to Space. Click to view."},
+  {"name": "edge 3", "in": {"spaceTitles":[" restored. Click to view."]}, "out": "Tab restored to  restored. Click to view.. Click to view."},
+  {"name": "edge 4", "in": {"spaceTitles":["007","007"]}, "out": "2 tabs restored to 007. Click to view."},
+  {"name": "edge 5", "in": {"spaceTitles":["Hom","||ads.example.com^","Hom","Tab rest","Hom","WORK"]}, "out": "6 tabs restored. Click to view."},
+  {"name": "edge 6", "in": {"spaceTitles":["",""]}, "out": "2 tabs restored to Space. Click to view."}
 ]}
 ]}

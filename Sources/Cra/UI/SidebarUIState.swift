@@ -424,6 +424,8 @@ final class SidebarActions {
     /// The Library's gift button: Share Cra with a Friend, as a sheet on this window.
     var shareCra: () -> Void = {}
     var restoreArchived: (UUID) -> Void = { _ in }
+    /// Library ▸ Archived Tabs' Restore on several picked rows, in the list's order.
+    var restoreArchivedPicks: ([UUID]) -> Void = { _ in }
     /// A click on a tab's row in Library ▸ Archived Tabs.
     var previewArchived: (ArchivedItem) -> Void = { _ in }
     var resetPinnedTab: (UUID) -> Void = { _ in }

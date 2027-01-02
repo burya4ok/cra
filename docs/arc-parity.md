@@ -1111,7 +1111,9 @@ intensity slider dragged end to end (CraCore `SpaceStyleControls`; the app's `Wa
   the tab stays archived; Expand (⌘O) opens it in the space on screen (#2320, giladgd's recording of Arc; Cra: scenario
   library-archive-preview). Restore follows an Air Traffic Control route that names a space or a Little Window, else the
   tab goes back to the space it was closed in (#2320; scenario library-restore-follows-routes), and so
-  does an archived tab picked in the command bar (scenario command-bar-archived-follows-routes; Arc's own way not seen). A click on a
+  does an archived tab picked in the command bar (scenario command-bar-archived-follows-routes; Arc's own way not seen). ⌘- and
+  ⇧-click pick rows (not in Arc as far as known; asked for on Discord): the arrow, the bin and the row's menu then take every picked
+  one, one toast says where they went, and one ⌘Z sends a restore back (`ArchivePicks`, scenario library-archive-picks). A click on a
   downloaded picture previews it over the dimmed Library like a Media pick; other files open in their app (#2320, giladgd's
   picture of Arc; Cra: scenario library-download-picture-previews). Downloads' empty page: "Come back after you've found some cool stuff to
   save." Cra's Open Downloads Folder and Clear Archive moved to the rail buttons' right-click. Clear Downloads (not in Arc, GitHub #652)
